@@ -24,6 +24,9 @@ type Props = {
 type StatDef = { label: string; keys: string[]; accent: StatAccent; meta?: string };
 
 const STAT_DEFS: StatDef[] = [
+  { label: 'Total CCTV equipment', keys: ['total_equipment', 'equipment_total', 'total'], accent: 'primary' },
+  { label: 'DVRs', keys: ['total_dvrs', 'dvrs', 'dvr_count'], accent: 'info' },
+  { label: 'NVRs', keys: ['total_nvrs', 'nvrs', 'nvr_count'], accent: 'info' },
   { label: 'Recorders', keys: ['total_recorders', 'recorders_total', 'recorders', 'recorder_count'], accent: 'primary' },
   { label: 'Cameras', keys: ['total_cameras', 'cameras_total', 'cameras', 'camera_count'], accent: 'info' },
   {
@@ -31,17 +34,12 @@ const STAT_DEFS: StatDef[] = [
     keys: ['total_network_devices', 'network_devices_total', 'network_devices', 'network_count', 'network'],
     accent: 'security',
   },
+  { label: 'Locations', keys: ['total_locations', 'locations_total', 'locations', 'location_count'], accent: 'neutral' },
   { label: 'Working', keys: ['working', 'working_count', 'total_working'], accent: 'success' },
-  { label: 'Not working', keys: ['not_working', 'not_working_count', 'total_not_working', 'faulty'], accent: 'danger' },
+  { label: 'Faulty / not working', keys: ['not_working', 'not_working_count', 'total_not_working', 'faulty'], accent: 'danger' },
   {
     label: 'Under maintenance',
     keys: ['under_maintenance', 'under_maintenance_count', 'in_maintenance'],
-    accent: 'warning',
-  },
-  { label: 'Decommissioned', keys: ['decommissioned', 'decommissioned_count', 'total_decommissioned'], accent: 'neutral' },
-  {
-    label: 'Open maintenance',
-    keys: ['open_maintenance', 'maintenance_open', 'open_maintenance_count', 'pending_maintenance'],
     accent: 'warning',
   },
   {
