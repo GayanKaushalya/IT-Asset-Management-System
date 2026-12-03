@@ -9,7 +9,6 @@ use Indra\Itam\Controllers\ExpenditureController;
 use Indra\Itam\Controllers\AuditController;
 use Indra\Itam\Controllers\AuthController;
 use Indra\Itam\Controllers\BackupController;
-use Indra\Itam\Controllers\CctvController;
 use Indra\Itam\Controllers\CredentialVaultController;
 use Indra\Itam\Controllers\DashboardController;
 use Indra\Itam\Controllers\EmailAccountController;
@@ -75,7 +74,6 @@ $employees = new EmployeeController($pdo);
 $agreements = new AgreementController($pdo);
 $expenditures = new ExpenditureController($pdo);
 $reports = new ReportController($pdo);
-$cctv = new CctvController($pdo);
 $notifications = new NotificationController($pdo);
 $backups = new BackupController(
     $pdo,
@@ -463,42 +461,6 @@ $router->add('PUT', '/api/email-accounts/users/{id}', $authed(static function (R
 $router->add('DELETE', '/api/email-accounts/users/{id}', $authed(static function (Request $req, array $user, array $params) use ($pdo, $makeVault): void {
     (new EmailAccountController($pdo, $makeVault()))->destroyUser($req, $user, $params);
 }));
-
-// CCTV module
-$router->add('GET', '/api/cctv/overview', $authed(static function (Request $req, array $user) use ($cctv): void {
-    $cctv->overview($req, $user);
-}));
-$router->add('GET', '/api/cctv/warranty', $authed(static function (Request $req, array $user) use ($cctv): void {
-    $cctv->warranty($req, $user);
-}));
-$router->add('GET', '/api/cctv/equipment/{type}/{id}/qr', $authed(static function (Request $req, array $user, array $params) use ($cctv): void {
-    if (! ctype_digit((string) ($params['id'] ?? ''))) {
-        Response::error('Not found', 404);
-        return;
-    }
-    $cctv->equipmentQr($req, $user, (string) $params['type'], (int) $params['id']);
-}));
-$router->add('GET', '/api/cctv/reports/{type}', $authed(static function (Request $req, array $user, array $params) use ($cctv): void {
-    $cctv->report($req, $user, (string) $params['type']);
-}));
-
-foreach (['recorders', 'cameras', 'network-devices', 'contacts', 'maintenance'] as $cctvEntity) {
-    $router->add('GET', "/api/cctv/{$cctvEntity}", $authed(static function (Request $req, array $user) use ($cctv, $cctvEntity): void {
-        $cctv->index($req, $user, $cctvEntity);
-    }));
-    $router->add('POST', "/api/cctv/{$cctvEntity}", $authed(static function (Request $req, array $user) use ($cctv, $cctvEntity): void {
-        $cctv->store($req, $user, $cctvEntity);
-    }));
-    foreach (['GET' => 'show', 'PUT' => 'update', 'DELETE' => 'destroy'] as $cctvMethod => $cctvAction) {
-        $router->add($cctvMethod, "/api/cctv/{$cctvEntity}/{id}", $authed(static function (Request $req, array $user, array $params) use ($cctv, $cctvEntity, $cctvAction): void {
-            if (! ctype_digit((string) ($params['id'] ?? ''))) {
-                Response::error('Not found', 404);
-                return;
-            }
-            $cctv->{$cctvAction}($req, $user, $cctvEntity, (int) $params['id']);
-        }));
-    }
-}
 
 try {
     $router->dispatch($request);
