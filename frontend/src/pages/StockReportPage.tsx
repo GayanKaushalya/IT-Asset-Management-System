@@ -36,6 +36,7 @@ type StockItem = {
   purchase_amount_lkr?: number | string | null;
   status?: string | null;
   holder_name?: string | null;
+  previous_holder_name?: string | null;
   is_legacy?: boolean;
   stock_kind?: string;
   company_code?: string | null;
@@ -210,6 +211,7 @@ export default function StockReportPage() {
         r.serial_number,
         r.item_name,
         r.holder_name,
+        r.previous_holder_name,
         r.location_name,
         r.category,
         r.stock_kind,
@@ -311,7 +313,7 @@ export default function StockReportPage() {
           eyebrow="Reports"
           title="Stock Report"
           badge={<LiveRepositoryBadge />}
-          subtitle="All available assets (new and old), including items currently held by IT Department. Defaults to all branches — click a row to open the asset view."
+          subtitle="All available assets (new and old), including IT Department custody. Previous holder shows who returned the asset to IT. Click a row to open the view tab."
         />
 
         <div className="tabs-secondary company-tabs-row" style={{ marginBottom: '0.85rem' }}>
@@ -383,7 +385,7 @@ export default function StockReportPage() {
               <span className="asset-filter-label">Search</span>
               <input
                 className="asset-filter-control"
-                placeholder="Search tag, holder, brand, serial…"
+                placeholder="Search tag, holder, previous holder, brand…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -515,6 +517,7 @@ export default function StockReportPage() {
                       <th>Type</th>
                       <th>Asset ID</th>
                       <th>Name / holder</th>
+                      <th>Previous holder</th>
                       <th>Brand / item</th>
                       {categoryFilter === 'sim' || categoryFilter === 'all' ? (
                         <th>Package</th>
@@ -554,6 +557,16 @@ export default function StockReportPage() {
                             <strong>{r.asset_tag}</strong>
                           </td>
                           <td>{dash(r.holder_name)}</td>
+                          <td>
+                            {(() => {
+                              const prev = String(r.previous_holder_name ?? '').trim();
+                              const cur = String(r.holder_name ?? '').trim();
+                              if (!prev || (cur && prev.toLowerCase() === cur.toLowerCase())) {
+                                return '—';
+                              }
+                              return prev;
+                            })()}
+                          </td>
                           <td>
                             {r.category === 'other'
                               ? dash(r.item_name || r.brand)

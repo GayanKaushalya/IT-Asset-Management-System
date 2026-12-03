@@ -1171,11 +1171,34 @@ final class ReportController
             ELSE NULLIF(TRIM(a.allocated_person), '')
         END";
 
+        // Last person who held the asset before it returned to IT (closed handovers only).
+        $previousHolderExpr = static function (string $assetType, string $fallback = 'NULL'): string {
+            $type = str_replace("'", "''", $assetType);
+            return "COALESCE(
+                (
+                    SELECT NULLIF(TRIM(h.assigned_person_name), '')
+                    FROM asset_handovers h
+                    WHERE h.asset_id = a.id
+                      AND h.asset_type = '{$type}'
+                      AND COALESCE(h.is_open, FALSE) = FALSE
+                      AND NULLIF(TRIM(h.assigned_person_name), '') IS NOT NULL
+                      AND LOWER(TRIM(h.assigned_person_name)) <> 'it department'
+                    ORDER BY h.return_date DESC NULLS LAST, h.handover_date DESC NULLS LAST, h.id DESC
+                    LIMIT 1
+                ),
+                {$fallback}
+            )";
+        };
+
         $defs = [
             'laptop' => [
                 'table' => 'laptops',
                 'legacy_expr' => 'COALESCE(a.is_legacy, FALSE)',
                 'holder' => "COALESCE({$availableItHolder}, NULLIF(TRIM(a.original_assigned_person), ''), NULLIF(TRIM(a.pc_name), ''))",
+                'previous_holder' => $previousHolderExpr(
+                    'laptop',
+                    "NULLIF(TRIM(a.original_assigned_person), '')"
+                ),
                 'extra' => 'a.brand, a.model, a.serial_number, NULL::numeric AS purchase_amount_lkr, NULL::varchar AS phone_number',
                 'extra_where' => '',
             ],
@@ -1183,6 +1206,10 @@ final class ReportController
                 'table' => 'mobile_phones',
                 'legacy_expr' => 'COALESCE(a.is_legacy, FALSE)',
                 'holder' => "COALESCE({$availableItHolder}, NULLIF(TRIM(a.original_assigned_person), ''), NULLIF(TRIM(a.first_handover_person), ''), NULLIF(TRIM(a.pc_name), ''))",
+                'previous_holder' => $previousHolderExpr(
+                    'mobile_phone',
+                    "COALESCE(NULLIF(TRIM(a.first_handover_person), ''), NULLIF(TRIM(a.original_assigned_person), ''))"
+                ),
                 'extra' => 'a.brand, a.model, a.serial_number, a.purchase_amount_lkr, a.phone_number',
                 // Phones only — SIM cards have their own Stock Report card
                 'extra_where' => 'AND COALESCE(a.is_sim, FALSE) IS NOT TRUE',
@@ -1191,6 +1218,10 @@ final class ReportController
                 'table' => 'mobile_phones',
                 'legacy_expr' => 'COALESCE(a.is_legacy, FALSE)',
                 'holder' => "COALESCE({$availableItHolder}, NULLIF(TRIM(a.original_assigned_person), ''), NULLIF(TRIM(a.first_handover_person), ''), NULLIF(TRIM(a.pc_name), ''))",
+                'previous_holder' => $previousHolderExpr(
+                    'mobile_phone',
+                    "COALESCE(NULLIF(TRIM(a.first_handover_person), ''), NULLIF(TRIM(a.original_assigned_person), ''))"
+                ),
                 'extra' => 'a.brand, a.model, a.serial_number, a.purchase_amount_lkr, a.phone_number',
                 'extra_where' => 'AND COALESCE(a.is_sim, FALSE) = TRUE',
             ],
@@ -1199,6 +1230,10 @@ final class ReportController
                 // Newly purchased register vs older fleet PCs
                 'legacy_expr' => 'CASE WHEN COALESCE(a.newly_purchased, FALSE) THEN FALSE ELSE TRUE END',
                 'holder' => "COALESCE({$availableItHolder}, NULLIF(TRIM(a.original_assigned_person), ''), NULLIF(TRIM(a.pc_name), ''))",
+                'previous_holder' => $previousHolderExpr(
+                    'pc',
+                    "NULLIF(TRIM(a.original_assigned_person), '')"
+                ),
                 'extra' => 'a.brand, a.model, a.serial_number, NULL::numeric AS purchase_amount_lkr, NULL::varchar AS phone_number',
                 'extra_where' => '',
             ],
@@ -1206,6 +1241,7 @@ final class ReportController
                 'table' => 'other_assets',
                 'legacy_expr' => 'FALSE',
                 'holder' => "COALESCE(NULLIF(TRIM(a.user_name), ''), NULLIF(TRIM(a.pc_name), ''), NULLIF(TRIM(a.item_name), ''))",
+                'previous_holder' => 'NULL::varchar',
                 'extra' => 'a.brand, a.model, a.serial_number, NULL::numeric AS purchase_amount_lkr, NULL::varchar AS phone_number',
                 'extra_where' => '',
             ],
@@ -1213,6 +1249,7 @@ final class ReportController
                 'table' => 'printers',
                 'legacy_expr' => 'FALSE',
                 'holder' => "NULLIF(TRIM(a.pc_name), '')",
+                'previous_holder' => 'NULL::varchar',
                 'extra' => 'a.brand, a.model, a.serial_number, NULL::numeric AS purchase_amount_lkr, NULL::varchar AS phone_number',
                 'extra_where' => '',
             ],
@@ -1247,9 +1284,11 @@ final class ReportController
                     // Already includes leading AND
                     $where[] = ltrim(preg_replace('/^\s*AND\s+/i', '', $extraWhere) ?? $extraWhere);
                 }
+                $prevHolder = (string) ($d['previous_holder'] ?? 'NULL::varchar');
                 if ($q !== '') {
                     $where[] = "(a.asset_tag ILIKE :q OR a.pc_name ILIKE :q OR a.serial_number ILIKE :q
                         OR a.brand ILIKE :q OR a.model ILIKE :q OR {$d['holder']} ILIKE :q
+                        OR {$prevHolder} ILIKE :q
                         OR loc.name ILIKE :q)";
                     $params['q'] = '%' . $q . '%';
                 }
@@ -1263,6 +1302,7 @@ final class ReportController
                                {$itemSelect},
                                {$pkgSelect},
                                {$d['holder']} AS holder_name,
+                               {$prevHolder} AS previous_holder_name,
                                ({$d['legacy_expr']}) AS is_legacy,
                                c.code AS company_code, c.short_name AS company,
                                loc.name AS location_name, a.location_id
