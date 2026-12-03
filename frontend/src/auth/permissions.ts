@@ -26,6 +26,18 @@ export function canManageAssets(user: AuthUser | null | undefined): boolean {
   return canWrite(user) && ['super_admin', 'it_admin', 'it_staff'].includes(roleOf(user));
 }
 
+const CCTV_ROLES = ['super_admin', 'it_admin', 'it_staff', 'audit'];
+
+/** View CCTV module (IT roles + audit read-only). */
+export function canAccessCctv(user: AuthUser | null | undefined): boolean {
+  return !!user && CCTV_ROLES.includes(roleOf(user));
+}
+
+/** Create / edit / decommission CCTV equipment (audit is view-only). */
+export function canManageCctv(user: AuthUser | null | undefined): boolean {
+  return canWrite(user) && ['super_admin', 'it_admin', 'it_staff'].includes(roleOf(user));
+}
+
 export function canManageUsers(user: AuthUser | null | undefined): boolean {
   return canWrite(user) && (roleOf(user) === 'super_admin' || roleOf(user) === 'it_admin');
 }

@@ -110,23 +110,5 @@ export const CCTV_IP_CAMERAS: CctvIpCamera[] = [
   { id: 17, floor: '3rd', item: 'Camera', invoiceNo: '', serialNumber: 'GL7533453', type: 'DS-2CD1327G3-LIU (2.8mm)', brand: 'Hikvision', defaultIp: '192.168.10.145', warranty: '2Y', invoiceDate: '2026-02-21', location: 'Call Center' },
 ];
 
-/** Format local mobile numbers for display (Sri Lanka). */
-export function formatLkPhone(raw: string): string {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (!digits) return '—';
-  let n = digits;
-  if (n.startsWith('94') && n.length === 11) n = `0${n.slice(2)}`;
-  if (n.length === 9 && !n.startsWith('0')) n = `0${n}`;
-  if (n.length === 10) return `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
-  return n;
-}
-
-export function phoneTelHref(raw: string): string {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  let n = digits;
-  if (n.length === 9 && !n.startsWith('0')) n = `0${n}`;
-  if (n.startsWith('0')) return `tel:+94${n.slice(1)}`;
-  if (n.startsWith('94')) return `tel:+${n}`;
-  return `tel:${n}`;
-}
+/** Phone helpers now live in pages/cctv/cctvUtils.ts (re-exported for compatibility). */
+export { formatLkPhone, phoneTelHref } from '../pages/cctv/cctvUtils';
