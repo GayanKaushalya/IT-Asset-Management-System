@@ -14,7 +14,17 @@ export default function PageHeader({ title, subtitle, actions, eyebrow, badge }:
     <header className="page-header">
       <div className="page-header-text">
         {eyebrow ? (
-          <p className="eyebrow" style={{ margin: 0, color: 'var(--primary)', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          <p
+            className="eyebrow"
+            style={{
+              margin: 0,
+              color: 'var(--muted)',
+              fontSize: '0.68rem',
+              fontWeight: 650,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+            }}
+          >
             {eyebrow}
           </p>
         ) : null}
