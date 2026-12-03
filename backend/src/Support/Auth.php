@@ -90,6 +90,19 @@ final class Auth
         return ! self::isAudit($user);
     }
 
+    /** View the CCTV module (IT roles + audit, read-only). */
+    public static function canAccessCctv(array $user): bool
+    {
+        return in_array(self::roleOf($user), ['super_admin', 'it_admin', 'it_staff', 'audit'], true);
+    }
+
+    /** Create / edit / decommission CCTV equipment (audit is view-only). */
+    public static function canManageCctv(array $user): bool
+    {
+        return self::canWrite($user)
+            && in_array(self::roleOf($user), ['super_admin', 'it_admin', 'it_staff'], true);
+    }
+
     public static function canDecryptVault(array $user): bool
     {
         if (! empty($user['can_decrypt_vault'])) {
