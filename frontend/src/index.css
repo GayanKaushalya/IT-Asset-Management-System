@@ -76,8 +76,8 @@
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Typography */
-  --font: "Times New Roman", Times, "Liberation Serif", serif;
-  --font-mono: "Times New Roman", Times, "Liberation Serif", serif;
+  --font: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Code", "SF Mono", ui-monospace, monospace;
 
   color-scheme: light;
 }
