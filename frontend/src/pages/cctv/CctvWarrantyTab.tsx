@@ -28,8 +28,14 @@ function typeLabel(r: CctvRow): string {
   return t in EQUIPMENT_TYPE_LABEL ? EQUIPMENT_TYPE_LABEL[t as EquipmentType] : dash(t);
 }
 
-export default function CctvWarrantyTab({ scope }: { scope: CctvScope }) {
-  const [filter, setFilter] = useState<Filter>('active');
+export default function CctvWarrantyTab({
+  scope,
+  initialFilter = 'active',
+}: {
+  scope: CctvScope;
+  initialFilter?: Filter;
+}) {
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [q, setQ] = useState('');
   const params = useStableParams({ ...scopeParams(scope), filter });
   const { rows, loading, error, reload } = useCctvList('/api/cctv/warranty', params);

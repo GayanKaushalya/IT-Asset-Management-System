@@ -4,13 +4,20 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { useAuth } from '../auth/AuthContext';
 import { canAccessCctv, canManageCctv } from '../auth/permissions';
 import CctvInventoryTab, { type CctvInventoryTabHandle } from './cctv/CctvInventoryTab';
-import CctvOverviewTab from './cctv/CctvOverviewTab';
+import CctvOverviewTab, { type OverviewNavigate } from './cctv/CctvOverviewTab';
 import CctvQrTab from './cctv/CctvQrTab';
 import CctvReportsTab from './cctv/CctvReportsTab';
 import CctvWarrantyTab from './cctv/CctvWarrantyTab';
 import { CCTV_ENTITIES, type EntityId } from './cctv/cctvEntities';
 import { CCTV_COMPANY_TABS, type CctvCompanyTab } from './cctv/cctvUtils';
 import { resolveCompany, useOrgMeta, type CctvScope } from './cctv/useCctv';
+
+type SectionFilters = {
+  status?: string;
+  typeVal?: string;
+  locationId?: string;
+  warrantyFilter?: 'active' | 'expiring_30' | 'expiring_60' | 'expired';
+};
 
 type CctvSection =
   | 'overview'
@@ -80,6 +87,7 @@ export default function CctvPage() {
   const { user } = useAuth();
   const [section, setSection] = useState<CctvSection>('overview');
   const [companyTab, setCompanyTab] = useState<CctvCompanyTab>('IT');
+  const [sectionFilters, setSectionFilters] = useState<SectionFilters>({});
   const { companies, locations } = useOrgMeta();
   const inventoryRef = useRef<CctvInventoryTabHandle>(null);
 
@@ -88,6 +96,19 @@ export default function CctvPage() {
     () => ({ company: companyTab, companyId: company ? Number(company.id) : null }),
     [companyTab, company],
   );
+
+  function goSection(id: CctvSection, filters: SectionFilters = {}) {
+    setSectionFilters(filters);
+    setSection(id);
+  }
+
+  function openFromOverview(target: OverviewNavigate) {
+    goSection(target.section, {
+      status: target.status,
+      typeVal: target.typeVal,
+      warrantyFilter: target.warrantyFilter,
+    });
+  }
 
   if (!canAccessCctv(user)) {
     return (
@@ -104,7 +125,13 @@ export default function CctvPage() {
   const canManage = canManageCctv(user);
   const companyLabel = CCTV_COMPANY_TABS.find((t) => t.id === companyTab)?.label ?? 'ITL';
   const entityId = ENTITY_BY_SECTION[section];
-  const tabKey = `${section}:${companyTab}`;
+  const filterKey = [
+    sectionFilters.status ?? '',
+    sectionFilters.typeVal ?? '',
+    sectionFilters.locationId ?? '',
+    sectionFilters.warrantyFilter ?? '',
+  ].join('|');
+  const tabKey = `${section}:${companyTab}:${filterKey}`;
   const addLabel = ADD_LABEL[section];
 
   return (
@@ -123,7 +150,7 @@ export default function CctvPage() {
             role="tab"
             aria-selected={section === s.id}
             className={`tab-btn${section === s.id ? ' active' : ''}`}
-            onClick={() => setSection(s.id)}
+            onClick={() => goSection(s.id)}
           >
             {s.label}
           </button>
@@ -152,7 +179,9 @@ export default function CctvPage() {
         ) : null}
       </div>
 
-      {section === 'overview' ? <CctvOverviewTab key={tabKey} scope={scope} locations={locations} /> : null}
+      {section === 'overview' ? (
+        <CctvOverviewTab key={tabKey} scope={scope} locations={locations} onOpenSection={openFromOverview} />
+      ) : null}
 
       {entityId ? (
         <CctvInventoryTab
@@ -164,10 +193,15 @@ export default function CctvPage() {
           locations={locations}
           canManage={canManage}
           hideInlineAdd
+          initialStatus={sectionFilters.status ?? ''}
+          initialType={sectionFilters.typeVal ?? ''}
+          initialLocationId={sectionFilters.locationId ?? ''}
         />
       ) : null}
 
-      {section === 'warranty' ? <CctvWarrantyTab key={tabKey} scope={scope} /> : null}
+      {section === 'warranty' ? (
+        <CctvWarrantyTab key={tabKey} scope={scope} initialFilter={sectionFilters.warrantyFilter ?? 'active'} />
+      ) : null}
       {section === 'qr' ? <CctvQrTab key={tabKey} scope={scope} /> : null}
       {section === 'reports' ? <CctvReportsTab key={tabKey} scope={scope} /> : null}
 

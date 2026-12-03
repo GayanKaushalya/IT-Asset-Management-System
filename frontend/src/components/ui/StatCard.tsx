@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 export type StatAccent = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'security' | 'neutral';
 
@@ -10,7 +10,11 @@ type Props = {
   meta?: string;
   delta?: string;
   deltaDir?: 'up' | 'down' | 'flat';
-  style?: React.CSSProperties;
+  style?: CSSProperties;
+  /** When set, the card is a button that reveals matching records / filters. */
+  onClick?: () => void;
+  active?: boolean;
+  title?: string;
 };
 
 export default function StatCard({
@@ -22,9 +26,13 @@ export default function StatCard({
   delta,
   deltaDir = 'flat',
   style,
+  onClick,
+  active = false,
+  title,
 }: Props) {
-  return (
-    <article className="stat-card" style={style}>
+  const className = `stat-card${onClick ? ' stat-card--clickable' : ''}${active ? ' is-active' : ''}`;
+  const body = (
+    <>
       <div className="stat-card-top">
         <div>
           <p className="stat-card-value">{value}</p>
@@ -39,6 +47,27 @@ export default function StatCard({
           {meta}
         </p>
       )}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={className}
+        style={style}
+        onClick={onClick}
+        aria-pressed={active}
+        title={title ?? `Show ${label.toLowerCase()} records`}
+      >
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <article className={className} style={style}>
+      {body}
     </article>
   );
 }

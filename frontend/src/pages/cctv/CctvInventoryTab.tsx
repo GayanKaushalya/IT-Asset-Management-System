@@ -20,6 +20,10 @@ type Props = {
   canManage: boolean;
   /** When true, Add is triggered from the company-tabs row (Assets-style). */
   hideInlineAdd?: boolean;
+  /** Prefill filters (e.g. from overview stat-card click). */
+  initialStatus?: string;
+  initialType?: string;
+  initialLocationId?: string;
 };
 
 function haystack(r: CctvRow): string {
@@ -31,13 +35,13 @@ function haystack(r: CctvRow): string {
 }
 
 const CctvInventoryTab = forwardRef<CctvInventoryTabHandle, Props>(function CctvInventoryTab(
-  { config, scope, companies, locations, canManage, hideInlineAdd = false },
+  { config, scope, companies, locations, canManage, hideInlineAdd = false, initialStatus = '', initialType = '', initialLocationId = '' },
   ref,
 ) {
   const [q, setQ] = useState('');
-  const [locationId, setLocationId] = useState('');
-  const [status, setStatus] = useState('');
-  const [typeVal, setTypeVal] = useState('');
+  const [locationId, setLocationId] = useState(initialLocationId);
+  const [status, setStatus] = useState(initialStatus);
+  const [typeVal, setTypeVal] = useState(initialType);
 
   const [modal, setModal] = useState<{ mode: EntityModalMode; row: CctvRow | null } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'decommission' | 'delete'; row: CctvRow } | null>(null);
