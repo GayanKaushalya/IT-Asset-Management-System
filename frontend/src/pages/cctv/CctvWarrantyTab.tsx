@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { DataTableShell } from '../../components/ui/DataTable';
 import {
   daysUntil,
   dash,
@@ -49,7 +48,7 @@ export default function CctvWarrantyTab({ scope }: { scope: CctvScope }) {
   }, [rows, q, scope.companyId]);
 
   return (
-    <>
+    <div className="card asset-list-card">
       <div className="asset-filter-panel">
         <div className="asset-filter-grid cctv-filter-grid">
           <label className="asset-filter-field">
@@ -77,15 +76,14 @@ export default function CctvWarrantyTab({ scope }: { scope: CctvScope }) {
             </div>
           </div>
         </div>
+        <div className="asset-filter-footer asset-filter-footer--end">
+          <p className="asset-filter-count">
+            <strong>{filtered.length}</strong> warranty items
+          </p>
+        </div>
       </div>
 
-      <DataTableShell
-        toolbar={
-          <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem' }}>
-            Equipment warranty · {filtered.length} item{filtered.length === 1 ? '' : 's'}
-          </p>
-        }
-      >
+      <div className="asset-table-scroll">
         {loading ? (
           <div style={{ padding: '0.85rem' }}>
             <LoadingSkeleton rows={6} />
@@ -95,7 +93,7 @@ export default function CctvWarrantyTab({ scope }: { scope: CctvScope }) {
         ) : filtered.length === 0 ? (
           <EmptyState title="No equipment" description="No equipment matches this warranty filter." />
         ) : (
-          <table className="table">
+          <table className="table asset-data-table">
             <thead>
               <tr>
                 <th>Asset tag</th>
@@ -149,7 +147,7 @@ export default function CctvWarrantyTab({ scope }: { scope: CctvScope }) {
             </tbody>
           </table>
         )}
-      </DataTableShell>
-    </>
+      </div>
+    </div>
   );
 }

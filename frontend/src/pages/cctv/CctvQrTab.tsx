@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { DataTableShell } from '../../components/ui/DataTable';
 import CctvQrModal from './CctvQrModal';
 import {
   dash,
@@ -59,7 +58,7 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
   }
 
   return (
-    <>
+    <div className="card asset-list-card">
       <div className="asset-filter-panel">
         <div className="asset-filter-grid cctv-filter-grid">
           <label className="asset-filter-field">
@@ -90,15 +89,14 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
             </div>
           </div>
         </div>
+        <div className="asset-filter-footer asset-filter-footer--end">
+          <p className="asset-filter-count">
+            <strong>{items.length}</strong> QR-ready items
+          </p>
+        </div>
       </div>
 
-      <DataTableShell
-        toolbar={
-          <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem' }}>
-            Generate printable QR labels · {items.length} item{items.length === 1 ? '' : 's'}
-          </p>
-        }
-      >
+      <div className="asset-table-scroll">
         {loading ? (
           <div style={{ padding: '0.85rem' }}>
             <LoadingSkeleton rows={6} />
@@ -108,7 +106,7 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
         ) : items.length === 0 ? (
           <EmptyState title="No equipment" description="No equipment matches the current filters." />
         ) : (
-          <table className="table">
+          <table className="table asset-data-table">
             <thead>
               <tr>
                 <th>Asset tag</th>
@@ -117,7 +115,7 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
                 <th>Brand / Model</th>
                 <th>S/N</th>
                 <th>Status</th>
-                <th style={{ width: '1%' }} aria-label="Actions" />
+                <th className="col-actions" aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -152,7 +150,7 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
             </tbody>
           </table>
         )}
-      </DataTableShell>
+      </div>
 
       <CctvQrModal
         open={!!selected}
@@ -160,6 +158,6 @@ export default function CctvQrTab({ scope }: { scope: CctvScope }) {
         row={selected?.row ?? null}
         onClose={() => setSelected(null)}
       />
-    </>
+    </div>
   );
 }

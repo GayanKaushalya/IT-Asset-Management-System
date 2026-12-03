@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { DataTableShell } from '../../components/ui/DataTable';
 import { api } from '../../services/client';
 import {
   buildQuery,
@@ -15,15 +14,17 @@ import {
 } from './cctvUtils';
 import { scopeParams, type CctvScope } from './useCctv';
 
+/** Report names from the CCTV module design. */
 const REPORTS: { id: string; label: string; hint: string }[] = [
-  { id: 'inventory', label: 'Inventory', hint: 'All CCTV equipment' },
-  { id: 'recorders', label: 'Recorders', hint: 'DVR / NVR register' },
-  { id: 'cameras', label: 'Cameras', hint: 'Camera register' },
-  { id: 'network', label: 'Network', hint: 'PoE / switch register' },
-  { id: 'status', label: 'Status', hint: 'Operational status summary' },
-  { id: 'maintenance', label: 'Maintenance', hint: 'Repair & service log' },
-  { id: 'warranty', label: 'Warranty', hint: 'Warranty expiry report' },
-  { id: 'contacts', label: 'Contacts', hint: 'Service contacts' },
+  { id: 'inventory', label: 'Company inventory', hint: 'Company-wise CCTV inventory' },
+  { id: 'branch', label: 'Branch inventory', hint: 'Branch-wise CCTV inventory' },
+  { id: 'recorders', label: 'DVR / NVR register', hint: 'DVR / NVR register' },
+  { id: 'cameras', label: 'Camera register', hint: 'Camera register' },
+  { id: 'network', label: 'Network device register', hint: 'Network device register' },
+  { id: 'status', label: 'Equipment status', hint: 'Equipment status report' },
+  { id: 'maintenance', label: 'Maintenance history', hint: 'Maintenance history' },
+  { id: 'warranty', label: 'Warranty report', hint: 'Warranty report' },
+  { id: 'contacts', label: 'Service contact directory', hint: 'Service contact directory' },
 ];
 
 const PREVIEW_LIMIT = 200;
@@ -42,7 +43,8 @@ export default function CctvReportsTab({ scope }: { scope: CctvScope }) {
     setLoading(true);
     setError('');
     try {
-      const res = await api<unknown>(`/api/cctv/reports/${type}${buildQuery(scopeParams(scope))}`);
+      const endpoint = type === 'branch' ? 'inventory' : type;
+      const res = await api<unknown>(`/api/cctv/reports/${endpoint}${buildQuery(scopeParams(scope))}`);
       setRows(unwrapList(res));
       setLoadedType(type);
     } catch (e) {
@@ -61,7 +63,7 @@ export default function CctvReportsTab({ scope }: { scope: CctvScope }) {
   }
 
   return (
-    <>
+    <div className="card asset-list-card">
       <div className="asset-filter-panel">
         <div className="asset-filter-grid cctv-filter-grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
           <div className="asset-filter-field">
@@ -97,17 +99,23 @@ export default function CctvReportsTab({ scope }: { scope: CctvScope }) {
             </div>
           </div>
         </div>
+        <div className="asset-filter-footer asset-filter-footer--end">
+          <p className="asset-filter-count">
+            {rows
+              ? (
+                  <>
+                    <strong>{rows.length}</strong> rows
+                    {rows.length > PREVIEW_LIMIT ? ` (preview first ${PREVIEW_LIMIT}; CSV has all)` : ''}
+                  </>
+                )
+              : (
+                  active?.hint ?? 'Choose a report and press Load report'
+                )}
+          </p>
+        </div>
       </div>
 
-      <DataTableShell
-        toolbar={
-          <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem' }}>
-            {rows
-              ? `${REPORTS.find((r) => r.id === loadedType)?.label ?? loadedType} report · ${rows.length} row${rows.length === 1 ? '' : 's'}${rows.length > PREVIEW_LIMIT ? ` (preview first ${PREVIEW_LIMIT}; CSV has all)` : ''}`
-              : `${active?.label ?? 'Report'} — ${active?.hint ?? ''}. Choose a report and press “Load report”.`}
-          </p>
-        }
-      >
+      <div className="asset-table-scroll">
         {loading ? (
           <div style={{ padding: '0.85rem' }}>
             <LoadingSkeleton rows={6} />
@@ -119,7 +127,7 @@ export default function CctvReportsTab({ scope }: { scope: CctvScope }) {
         ) : rows.length === 0 ? (
           <EmptyState title="Report is empty" description="No rows were returned for the selected company." />
         ) : (
-          <table className="table">
+          <table className="table asset-data-table">
             <thead>
               <tr>
                 {columns.map((c) => (
@@ -147,7 +155,7 @@ export default function CctvReportsTab({ scope }: { scope: CctvScope }) {
             </tbody>
           </table>
         )}
-      </DataTableShell>
-    </>
+      </div>
+    </div>
   );
 }

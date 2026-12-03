@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { DataTableShell } from '../../components/ui/DataTable';
 import { api } from '../../services/client';
 import type { MetaCompany, MetaLocation } from '../../services/metaCache';
 import CctvEntityModal, { type EntityModalMode } from './CctvEntityModal';
@@ -9,12 +8,18 @@ import type { EntityConfig } from './cctvEntities';
 import { humanizeKey, isDecommissioned, str, type CctvRow } from './cctvUtils';
 import { scopeParams, useCctvList, useStableParams, type CctvScope } from './useCctv';
 
+export type CctvInventoryTabHandle = {
+  openCreate: () => void;
+};
+
 type Props = {
   config: EntityConfig;
   scope: CctvScope;
   companies: MetaCompany[];
   locations: MetaLocation[];
   canManage: boolean;
+  /** When true, Add is triggered from the company-tabs row (Assets-style). */
+  hideInlineAdd?: boolean;
 };
 
 function haystack(r: CctvRow): string {
@@ -25,7 +30,10 @@ function haystack(r: CctvRow): string {
     .toLowerCase();
 }
 
-export default function CctvInventoryTab({ config, scope, companies, locations, canManage }: Props) {
+const CctvInventoryTab = forwardRef<CctvInventoryTabHandle, Props>(function CctvInventoryTab(
+  { config, scope, companies, locations, canManage, hideInlineAdd = false },
+  ref,
+) {
   const [q, setQ] = useState('');
   const [locationId, setLocationId] = useState('');
   const [status, setStatus] = useState('');
@@ -35,6 +43,10 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
   const [confirm, setConfirm] = useState<{ kind: 'decommission' | 'delete'; row: CctvRow } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+
+  useImperativeHandle(ref, () => ({
+    openCreate: () => setModal({ mode: 'create', row: null }),
+  }));
 
   const statusKey = config.statusKey;
   const typeKey = config.typeFilter?.key;
@@ -96,7 +108,7 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
   }
 
   return (
-    <>
+    <div className="card asset-list-card">
       <div className="asset-filter-panel">
         <div className="asset-filter-grid cctv-filter-grid">
           <label className="asset-filter-field">
@@ -150,24 +162,21 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
             </label>
           ) : null}
         </div>
+        <div className="asset-filter-footer asset-filter-footer--end">
+          <p className="asset-filter-count">
+            <strong>{filtered.length}</strong> {config.plural.toLowerCase()}
+          </p>
+          {!hideInlineAdd && canManage ? (
+            <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: 'create', row: null })}>
+              + Add {config.singular.toLowerCase()}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {actionError ? <p className="error-text">{actionError}</p> : null}
 
-      <DataTableShell
-        toolbar={
-          <div className="cctv-toolbar">
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem', flex: 1 }}>
-              {config.plural} · {filtered.length} row{filtered.length === 1 ? '' : 's'}
-            </p>
-            {canManage ? (
-              <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: 'create', row: null })}>
-                + Add {config.singular.toLowerCase()}
-              </button>
-            ) : null}
-          </div>
-        }
-      >
+      <div className="asset-table-scroll">
         {loading ? (
           <div style={{ padding: '0.85rem' }}>
             <LoadingSkeleton rows={6} />
@@ -177,7 +186,7 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
         ) : filtered.length === 0 ? (
           <EmptyState
             title={`No ${config.plural.toLowerCase()}`}
-            description={rows.length ? 'No records match the current filters.' : 'Nothing has been registered yet.'}
+            description={rows.length ? 'No records match the current filters.' : 'Register an item or switch company tabs to continue.'}
             action={
               canManage && rows.length === 0 ? (
                 <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: 'create', row: null })}>
@@ -187,13 +196,13 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
             }
           />
         ) : (
-          <table className="table">
+          <table className="table asset-data-table">
             <thead>
               <tr>
                 {config.columns.map((c) => (
                   <th key={c.key}>{c.label}</th>
                 ))}
-                <th style={{ width: '1%' }} aria-label="Actions" />
+                <th className="col-actions" aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -248,7 +257,7 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
             </tbody>
           </table>
         )}
-      </DataTableShell>
+      </div>
 
       <CctvEntityModal
         open={!!modal}
@@ -281,6 +290,8 @@ export default function CctvInventoryTab({ config, scope, companies, locations, 
         onCancel={() => setConfirm(null)}
         onConfirm={() => void runConfirm()}
       />
-    </>
+    </div>
   );
-}
+});
+
+export default CctvInventoryTab;

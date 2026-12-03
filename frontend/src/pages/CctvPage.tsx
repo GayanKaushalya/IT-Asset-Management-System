@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PageHeader from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useAuth } from '../auth/AuthContext';
 import { canAccessCctv, canManageCctv } from '../auth/permissions';
-import CctvInventoryTab from './cctv/CctvInventoryTab';
+import CctvInventoryTab, { type CctvInventoryTabHandle } from './cctv/CctvInventoryTab';
 import CctvOverviewTab from './cctv/CctvOverviewTab';
 import CctvQrTab from './cctv/CctvQrTab';
 import CctvReportsTab from './cctv/CctvReportsTab';
 import CctvWarrantyTab from './cctv/CctvWarrantyTab';
-import { CCTV_ENTITIES } from './cctv/cctvEntities';
+import { CCTV_ENTITIES, type EntityId } from './cctv/cctvEntities';
 import { CCTV_COMPANY_TABS, type CctvCompanyTab } from './cctv/cctvUtils';
 import { resolveCompany, useOrgMeta, type CctvScope } from './cctv/useCctv';
 
@@ -23,35 +23,65 @@ type CctvSection =
   | 'qr'
   | 'reports';
 
+/** Exact navigation labels from the CCTV module design. */
 const SECTIONS: { id: CctvSection; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'recorders', label: 'Recorders' },
-  { id: 'cameras', label: 'Cameras' },
-  { id: 'network', label: 'Network' },
-  { id: 'contacts', label: 'Contacts' },
+  { id: 'overview', label: 'CCTV Overview' },
+  { id: 'recorders', label: 'DVR / NVR' },
+  { id: 'cameras', label: 'Camera Inventory' },
+  { id: 'network', label: 'Network Devices' },
+  { id: 'contacts', label: 'Service Contacts' },
   { id: 'maintenance', label: 'Maintenance' },
   { id: 'warranty', label: 'Warranty' },
-  { id: 'qr', label: 'QR' },
+  { id: 'qr', label: 'QR Management' },
   { id: 'reports', label: 'Reports' },
 ];
 
-const SUBTITLES: Record<CctvSection, string> = {
-  overview: 'Fleet health, warranty alerts and maintenance at a glance',
-  recorders: 'DVR / NVR / XVR register',
-  cameras: 'IP & analog camera register',
+const SECTION_TITLES: Record<CctvSection, string> = {
+  overview: 'CCTV Overview',
+  recorders: 'DVR / NVR',
+  cameras: 'Camera Inventory',
+  network: 'Network Devices',
+  contacts: 'Service Contacts',
+  maintenance: 'Maintenance',
+  warranty: 'Warranty',
+  qr: 'QR Management',
+  reports: 'Reports',
+};
+
+const SECTION_SUBTITLES: Record<CctvSection, string> = {
+  overview: 'Live CCTV fleet counts by company, branch, type and operational status',
+  recorders: 'DVR / NVR register — channels, HDD, cameras, warranty and status',
+  cameras: 'IP, analog and related cameras across all Indra Group locations',
   network: 'PoE switches and CCTV network equipment',
-  contacts: 'Service contacts by branch / site',
-  maintenance: 'Repair and service history',
-  warranty: 'Warranty status for all CCTV equipment',
-  qr: 'Generate printable QR labels for equipment',
-  reports: 'Load CCTV reports and export to CSV',
+  contacts: 'Service contacts by company, branch and location',
+  maintenance: 'Equipment maintenance history and repair tracking',
+  warranty: 'Active, expiring and expired CCTV warranties',
+  qr: 'Printable QR labels for CCTV equipment (no credentials)',
+  reports: 'Company / branch inventory, registers and CSV exports',
+};
+
+const ADD_LABEL: Partial<Record<CctvSection, string>> = {
+  recorders: '+ Add DVR / NVR',
+  cameras: '+ Add camera',
+  network: '+ Add network device',
+  contacts: '+ Add contact',
+  maintenance: '+ Add maintenance',
+};
+
+const ENTITY_BY_SECTION: Partial<Record<CctvSection, EntityId>> = {
+  recorders: 'recorders',
+  cameras: 'cameras',
+  network: 'network',
+  contacts: 'contacts',
+  maintenance: 'maintenance',
 };
 
 export default function CctvPage() {
   const { user } = useAuth();
   const [section, setSection] = useState<CctvSection>('overview');
-  const [companyTab, setCompanyTab] = useState<CctvCompanyTab>('');
+  const [companyTab, setCompanyTab] = useState<CctvCompanyTab>('IT');
   const { companies, locations } = useOrgMeta();
+  const inventoryRef = useRef<CctvInventoryTabHandle>(null);
 
   const company = useMemo(() => resolveCompany(companies, companyTab), [companies, companyTab]);
   const scope = useMemo<CctvScope>(
@@ -62,27 +92,27 @@ export default function CctvPage() {
   if (!canAccessCctv(user)) {
     return (
       <main className="page page--fill">
-        <PageHeader eyebrow="Asset Management" title="CCTV" subtitle="Camera & recorder management" />
+        <PageHeader eyebrow="Asset Management" title="CCTV" subtitle="Authorised IT Department access only" />
         <EmptyState
           title="Access Denied"
-          description="Your role does not have permission to view CCTV management. Contact an IT administrator."
+          description="CCTV is restricted to IT Department users. Sign in with an IT admin / IT staff account."
         />
       </main>
     );
   }
 
   const canManage = canManageCctv(user);
-  const companyLabel = CCTV_COMPANY_TABS.find((t) => t.id === companyTab)?.label ?? 'All';
-
-  // `key` resets tab-local filters when the company tab changes.
+  const companyLabel = CCTV_COMPANY_TABS.find((t) => t.id === companyTab)?.label ?? 'ITL';
+  const entityId = ENTITY_BY_SECTION[section];
   const tabKey = `${section}:${companyTab}`;
+  const addLabel = ADD_LABEL[section];
 
   return (
     <main className="page page--fill">
       <PageHeader
         eyebrow="Asset Management"
-        title="CCTV"
-        subtitle={`${SUBTITLES[section]} · ${companyLabel === 'All' ? 'All companies' : companyLabel}${canManage ? '' : ' · view only'}`}
+        title={SECTION_TITLES[section]}
+        subtitle={`${SECTION_SUBTITLES[section]} · ${companyLabel}${canManage ? '' : ' · view only'}`}
       />
 
       <div className="tabs-secondary" role="tablist" aria-label="CCTV sections">
@@ -100,38 +130,66 @@ export default function CctvPage() {
         ))}
       </div>
 
-      <div className="tabs-secondary cctv-company-tabs" role="tablist" aria-label="Company">
-        {CCTV_COMPANY_TABS.map((t) => (
+      <div className="tabs-secondary company-tabs-row">
+        {CCTV_COMPANY_TABS.map((tab) => (
           <button
-            key={t.id || 'all'}
+            key={tab.id}
             type="button"
-            role="tab"
-            aria-selected={companyTab === t.id}
-            className={`tab-btn${companyTab === t.id ? ' active' : ''}`}
-            onClick={() => setCompanyTab(t.id)}
+            className={`tab-btn${companyTab === tab.id ? ' active' : ''}`}
+            onClick={() => setCompanyTab(tab.id)}
           >
-            {t.label}
+            {tab.label}
           </button>
         ))}
+        {canManage && addLabel ? (
+          <button
+            type="button"
+            className="btn btn-primary company-tabs-add"
+            onClick={() => inventoryRef.current?.openCreate()}
+          >
+            {addLabel}
+          </button>
+        ) : null}
       </div>
 
       {section === 'overview' ? <CctvOverviewTab key={tabKey} scope={scope} locations={locations} /> : null}
-      {section === 'recorders' || section === 'cameras' || section === 'network' || section === 'contacts' || section === 'maintenance' ? (
+
+      {entityId ? (
         <CctvInventoryTab
           key={tabKey}
-          config={CCTV_ENTITIES[section]}
+          ref={inventoryRef}
+          config={CCTV_ENTITIES[entityId]}
           scope={scope}
           companies={companies}
           locations={locations}
           canManage={canManage}
+          hideInlineAdd
         />
       ) : null}
+
       {section === 'warranty' ? <CctvWarrantyTab key={tabKey} scope={scope} /> : null}
       {section === 'qr' ? <CctvQrTab key={tabKey} scope={scope} /> : null}
       {section === 'reports' ? <CctvReportsTab key={tabKey} scope={scope} /> : null}
 
       <style>{`
-        .cctv-company-tabs .tab-btn { padding: 0.22rem 0.65rem; font-size: 0.76rem; }
+        .tabs-secondary {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.45rem;
+          margin-bottom: 1rem;
+        }
+        .company-tabs-row {
+          align-items: center;
+        }
+        .company-tabs-add {
+          margin-left: auto;
+          white-space: nowrap;
+          padding: 0.28rem 0.75rem;
+          font-size: 0.8rem;
+          line-height: 1.2;
+          border-radius: 999px;
+          font-weight: 650;
+        }
         .cctv-filter-grid {
           grid-template-columns: minmax(14rem, 1.6fr) repeat(auto-fit, minmax(9rem, 1fr));
           align-items: end;
@@ -168,7 +226,6 @@ export default function CctvPage() {
           grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
           gap: 0.9rem;
         }
-        .cctv-toolbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; width: 100%; }
       `}</style>
     </main>
   );

@@ -124,8 +124,8 @@ const COMMON_SITE_FIELDS: FieldDef[] = [
 export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
   recorders: {
     id: 'recorders',
-    singular: 'Recorder',
-    plural: 'Recorders (DVR / NVR)',
+    singular: 'DVR / NVR',
+    plural: 'DVR / NVR',
     path: '/api/cctv/recorders',
     equipmentType: 'recorder',
     statusKey: 'operational_status',
@@ -169,7 +169,7 @@ export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
   cameras: {
     id: 'cameras',
     singular: 'Camera',
-    plural: 'Cameras',
+    plural: 'Camera Inventory',
     path: '/api/cctv/cameras',
     equipmentType: 'camera',
     statusKey: 'operational_status',
@@ -219,8 +219,8 @@ export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
 
   network: {
     id: 'network',
-    singular: 'Network device',
-    plural: 'Network devices (PoE / switches)',
+    singular: 'Network Device',
+    plural: 'Network Devices',
     path: '/api/cctv/network-devices',
     equipmentType: 'network',
     statusKey: 'operational_status',
@@ -270,8 +270,8 @@ export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
 
   contacts: {
     id: 'contacts',
-    singular: 'Contact',
-    plural: 'Service contacts',
+    singular: 'Service Contact',
+    plural: 'Service Contacts',
     path: '/api/cctv/contacts',
     searchPlaceholder: 'Search site, person, phone, provider…',
     canDelete: true,
@@ -312,8 +312,8 @@ export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
 
   maintenance: {
     id: 'maintenance',
-    singular: 'Maintenance record',
-    plural: 'Maintenance log',
+    singular: 'Maintenance',
+    plural: 'Maintenance',
     path: '/api/cctv/maintenance',
     statusKey: 'maintenance_status',
     statusOptions: MAINT_STATUS,

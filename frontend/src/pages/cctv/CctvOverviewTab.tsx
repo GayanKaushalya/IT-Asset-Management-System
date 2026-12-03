@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import StatCard, { type StatAccent } from '../../components/ui/StatCard';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { DataTableShell } from '../../components/ui/DataTable';
 import { api } from '../../services/client';
 import type { MetaLocation } from '../../services/metaCache';
 import {
@@ -24,31 +23,28 @@ type Props = {
 type StatDef = { label: string; keys: string[]; accent: StatAccent; meta?: string };
 
 const STAT_DEFS: StatDef[] = [
-  { label: 'Total CCTV equipment', keys: ['total_equipment', 'equipment_total', 'total'], accent: 'primary' },
-  { label: 'DVRs', keys: ['total_dvrs', 'dvrs', 'dvr_count'], accent: 'info' },
-  { label: 'NVRs', keys: ['total_nvrs', 'nvrs', 'nvr_count'], accent: 'info' },
-  { label: 'Recorders', keys: ['total_recorders', 'recorders_total', 'recorders', 'recorder_count'], accent: 'primary' },
-  { label: 'Cameras', keys: ['total_cameras', 'cameras_total', 'cameras', 'camera_count'], accent: 'info' },
+  { label: 'Total CCTV Equipment', keys: ['total_equipment', 'equipment_total', 'total'], accent: 'primary' },
+  { label: 'Total DVRs', keys: ['total_dvrs', 'dvrs', 'dvr_count'], accent: 'info' },
+  { label: 'Total NVRs', keys: ['total_nvrs', 'nvrs', 'nvr_count'], accent: 'info' },
+  { label: 'Total Cameras', keys: ['total_cameras', 'cameras_total', 'cameras', 'camera_count'], accent: 'info' },
   {
-    label: 'Network devices',
+    label: 'Total Network Devices',
     keys: ['total_network_devices', 'network_devices_total', 'network_devices', 'network_count', 'network'],
     accent: 'security',
   },
-  { label: 'Locations', keys: ['total_locations', 'locations_total', 'locations', 'location_count'], accent: 'neutral' },
-  { label: 'Working', keys: ['working', 'working_count', 'total_working'], accent: 'success' },
-  { label: 'Faulty / not working', keys: ['not_working', 'not_working_count', 'total_not_working', 'faulty'], accent: 'danger' },
+  { label: 'Total Locations', keys: ['total_locations', 'locations_total', 'locations', 'location_count'], accent: 'neutral' },
+  { label: 'Working Equipment', keys: ['working', 'working_count', 'total_working'], accent: 'success' },
+  { label: 'Faulty Equipment', keys: ['not_working', 'not_working_count', 'total_not_working', 'faulty'], accent: 'danger' },
   {
-    label: 'Under maintenance',
+    label: 'Under Maintenance',
     keys: ['under_maintenance', 'under_maintenance_count', 'in_maintenance'],
     accent: 'warning',
   },
   {
-    label: 'Warranty expiring (30d)',
+    label: 'Warranty Expiring Soon',
     keys: ['warranty_expiring_30', 'expiring_30', 'expiring_warranty_30', 'warranty_expiring'],
     accent: 'warning',
   },
-  { label: 'Warranty expired', keys: ['warranty_expired', 'expired_warranty', 'expired'], accent: 'danger' },
-  { label: 'Service contacts', keys: ['total_contacts', 'contacts_total', 'contacts', 'contact_count'], accent: 'primary' },
 ];
 
 function pickNumber(src: Record<string, unknown>, keys: string[]): number | null {
@@ -151,7 +147,7 @@ export default function CctvOverviewTab({ scope, locations }: Props) {
   const recentMaint = pickRows(stats, ['recent_maintenance', 'open_maintenance_list', 'maintenance']);
 
   return (
-    <>
+    <div className="card asset-list-card">
       <div className="asset-filter-panel">
         <div className="asset-filter-grid cctv-filter-grid">
           <label className="asset-filter-field">
@@ -180,11 +176,13 @@ export default function CctvOverviewTab({ scope, locations }: Props) {
       </div>
 
       {loading ? (
-        <LoadingSkeleton cards={8} rows={4} />
+        <div style={{ padding: '0.85rem' }}>
+          <LoadingSkeleton cards={8} rows={4} />
+        </div>
       ) : error ? (
         <ErrorState title="Unable to load CCTV overview" description={error} onRetry={() => void load()} />
       ) : (
-        <div style={{ display: 'grid', gap: '0.9rem', minHeight: 0, overflow: 'auto' }}>
+        <div style={{ display: 'grid', gap: '0.9rem', minHeight: 0, overflow: 'auto', padding: '0.85rem' }}>
           {cards.length ? (
             <div className="stat-grid">
               {cards.map((c) => (
@@ -192,11 +190,7 @@ export default function CctvOverviewTab({ scope, locations }: Props) {
               ))}
             </div>
           ) : (
-            <DataTableShell>
-              <p style={{ margin: 0, padding: '1rem', color: 'var(--muted)' }}>
-                No summary figures were returned for the selected filters.
-              </p>
-            </DataTableShell>
+            <p style={{ margin: 0, color: 'var(--muted)' }}>No summary figures were returned for the selected filters.</p>
           )}
           <div className="cctv-overview-grid">
             <MiniTable
@@ -217,6 +211,6 @@ export default function CctvOverviewTab({ scope, locations }: Props) {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

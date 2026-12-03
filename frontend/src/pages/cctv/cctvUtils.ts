@@ -239,10 +239,10 @@ export function humanizeKey(k: string): string {
 
 export type CctvCompanyTab = '' | 'IT' | 'IMS' | 'ISP' | 'FOTON';
 
+/** Same company chrome as Laptop / Phone / PC inventory. */
 export const CCTV_COMPANY_TABS: { id: CctvCompanyTab; label: string }[] = [
-  { id: '', label: 'All' },
   { id: 'IT', label: 'ITL' },
   { id: 'IMS', label: 'IMS' },
   { id: 'ISP', label: 'ISP' },
-  { id: 'FOTON', label: 'FOTON' },
+  { id: 'FOTON', label: 'Foton' },
 ];
