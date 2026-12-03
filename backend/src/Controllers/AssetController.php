@@ -3346,6 +3346,11 @@ final class AssetController
         }
         $this->assertAssetCompanyAccess($user, $asset);
         $this->ensurePcHardwareReplacementsTable();
+        try {
+            (new DisposeController($this->pdo))->ensureTable();
+        } catch (\Throwable) {
+            // optional report table
+        }
 
         $reason = trim((string) ($request->input('replace_reason') ?: $request->input('reason') ?: ''));
         if ($reason === '') {
@@ -3411,6 +3416,7 @@ final class AssetController
                 'replaced_by' => $uid,
             ]);
             $row = $ins->fetch(PDO::FETCH_ASSOC) ?: [];
+            $replacementId = isset($row['id']) ? (int) $row['id'] : null;
 
             $upd = $this->pdo->prepare(
                 'UPDATE pcs SET
@@ -3472,6 +3478,20 @@ final class AssetController
                 $user,
                 (string) ($asset['asset_tag'] ?? ''),
             );
+
+            try {
+                (new DisposeController($this->pdo))->recordPcReplacement(
+                    $asset,
+                    $old,
+                    $new,
+                    $reason,
+                    $notes !== '' ? $notes : null,
+                    $replacementId,
+                    $user,
+                );
+            } catch (\Throwable) {
+                // Dispose report is best-effort; hardware replace already succeeded
+            }
 
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -4008,6 +4028,23 @@ final class AssetController
             );
         } catch (\Throwable) {
             // ignore
+        }
+
+        // Dispose Asset Report — auto-list when status becomes disposed/retired
+        if (in_array(strtolower($to), ['disposed', 'retired'], true)) {
+            try {
+                $assetRow = $this->find($category, $assetId);
+                if (is_array($assetRow)) {
+                    (new DisposeController($this->pdo))->recordStatusDisposed(
+                        $category,
+                        $assetRow,
+                        $user,
+                        $note
+                    );
+                }
+            } catch (\Throwable) {
+                // ignore
+            }
         }
     }
 

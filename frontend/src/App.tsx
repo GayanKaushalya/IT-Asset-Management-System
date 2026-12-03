@@ -14,6 +14,7 @@ import {
   MaintenanceReportsPage,
   BranchAssetReportPage,
   StockReportPage,
+  DisposeReportPage,
 } from './pages/SystemPages';
 import SettingsPage from './pages/SettingsPage';
 import HandoverReportsPage from './pages/HandoverReportsPage';
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="reports/maintenance" element={<MaintenanceReportsPage />} />
             <Route path="reports/branches" element={<BranchAssetReportPage />} />
             <Route path="reports/stock" element={<StockReportPage />} />
+            <Route path="reports/dispose" element={<DisposeReportPage />} />
             <Route path="reports/credentials" element={<Navigate to="/reports/assets" replace />} />
 
             <Route path="settings" element={<Navigate to="/settings/account" replace />} />

@@ -11,6 +11,7 @@ use Indra\Itam\Controllers\AuthController;
 use Indra\Itam\Controllers\BackupController;
 use Indra\Itam\Controllers\CredentialVaultController;
 use Indra\Itam\Controllers\DashboardController;
+use Indra\Itam\Controllers\DisposeController;
 use Indra\Itam\Controllers\EmailAccountController;
 use Indra\Itam\Controllers\EmployeeController;
 use Indra\Itam\Controllers\HandoverController;
@@ -74,6 +75,7 @@ $employees = new EmployeeController($pdo);
 $agreements = new AgreementController($pdo);
 $expenditures = new ExpenditureController($pdo);
 $reports = new ReportController($pdo);
+$disposals = new DisposeController($pdo);
 $notifications = new NotificationController($pdo);
 $backups = new BackupController(
     $pdo,
@@ -361,6 +363,26 @@ $router->add('GET', '/api/reports/branch-assets/items', $authed(static function 
 }));
 $router->add('GET', '/api/reports/stock', $authed(static function (Request $req, array $user) use ($reports): void {
     $reports->stock($req, $user);
+}));
+$router->add('GET', '/api/reports/disposals', $authed(static function (Request $req, array $user) use ($disposals): void {
+    $disposals->index($req, $user);
+}));
+$router->add('POST', '/api/reports/disposals', $authed(static function (Request $req, array $user) use ($disposals): void {
+    $disposals->store($req, $user);
+}));
+$router->add('PUT', '/api/reports/disposals/{id}', $authed(static function (Request $req, array $user, array $params) use ($disposals): void {
+    if (! ctype_digit((string) ($params['id'] ?? ''))) {
+        Response::error('Not found', 404);
+        return;
+    }
+    $disposals->update($req, $user, $params);
+}));
+$router->add('DELETE', '/api/reports/disposals/{id}', $authed(static function (Request $req, array $user, array $params) use ($disposals): void {
+    if (! ctype_digit((string) ($params['id'] ?? ''))) {
+        Response::error('Not found', 404);
+        return;
+    }
+    $disposals->destroy($req, $user, $params);
 }));
 
 $router->add('GET', '/api/notifications', $authed(static function (Request $req, array $user) use ($notifications): void {

@@ -65,6 +65,7 @@ const groups: NavGroup[] = [
       { to: '/reports/maintenance', label: 'Maintenance Report', icon: <IconReport /> },
       { to: '/reports/branches', label: 'Branch Asset Report', icon: <IconReport /> },
       { to: '/reports/stock', label: 'Stock Report', icon: <IconReport /> },
+      { to: '/reports/dispose', label: 'Dispose Asset Report', icon: <IconReport /> },
     ],
   },
   {
