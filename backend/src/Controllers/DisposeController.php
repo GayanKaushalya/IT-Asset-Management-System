@@ -84,6 +84,7 @@ final class DisposeController
     {
         $this->ensureTable();
         $this->backfillDisposedAssets($user);
+        $this->backfillPcReplacements();
 
         $company = strtoupper(trim((string) $request->input('company', '')));
         if ($company === 'ITL') {
@@ -532,6 +533,74 @@ final class DisposeController
             'created_by' => $uid,
             'updated_by' => $uid,
         ]);
+    }
+
+    /**
+     * Import historical PC hardware replacements into the dispose report
+     * (replacements done before the dispose tab existed).
+     */
+    public function backfillPcReplacements(): int
+    {
+        try {
+            $this->ensureTable();
+            $this->pdo->query('SELECT 1 FROM pc_hardware_replacements LIMIT 1');
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        try {
+            $stmt = $this->pdo->prepare(
+                "INSERT INTO asset_disposals
+                    (company_id, location_id, asset_category, asset_id, asset_tag, brand, model, serial_number,
+                     previous_holder, dispose_reason, dispose_notes, disposed_on, is_replacement,
+                     replaced_by_asset_tag, old_specs, new_specs, replacement_id, created_by, updated_by, created_at, updated_at)
+                 SELECT
+                    r.company_id,
+                    p.location_id,
+                    'pc',
+                    r.pc_id,
+                    p.asset_tag,
+                    NULLIF(TRIM(COALESCE(r.old_specs->>'brand', '')), ''),
+                    NULLIF(TRIM(COALESCE(r.old_specs->>'model', '')), ''),
+                    NULLIF(TRIM(COALESCE(r.old_specs->>'serial_number', '')), ''),
+                    NULLIF(TRIM(COALESCE(p.pc_name, '')), ''),
+                    'hardware_replaced',
+                    NULLIF(TRIM(
+                        COALESCE(r.replace_reason, '')
+                        || CASE WHEN COALESCE(NULLIF(TRIM(r.notes), ''), '') IS NULL THEN '' ELSE ' — ' || TRIM(r.notes) END
+                    ), ''),
+                    COALESCE(r.replaced_at::date, CURRENT_DATE),
+                    TRUE,
+                    p.asset_tag,
+                    r.old_specs,
+                    r.new_specs,
+                    r.id,
+                    r.replaced_by,
+                    r.replaced_by,
+                    COALESCE(r.replaced_at, NOW()),
+                    COALESCE(r.replaced_at, NOW())
+                 FROM pc_hardware_replacements r
+                 LEFT JOIN pcs p ON p.id = r.pc_id
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM asset_disposals d
+                     WHERE d.replacement_id = r.id
+                        OR (
+                            COALESCE(d.is_replacement, FALSE) = TRUE
+                            AND d.asset_category = 'pc'
+                            AND d.asset_id = r.pc_id
+                            AND d.disposed_on = COALESCE(r.replaced_at::date, CURRENT_DATE)
+                            AND COALESCE(d.dispose_notes, '') = COALESCE(NULLIF(TRIM(
+                                COALESCE(r.replace_reason, '')
+                                || CASE WHEN COALESCE(NULLIF(TRIM(r.notes), ''), '') IS NULL THEN '' ELSE ' — ' || TRIM(r.notes) END
+                            ), ''), '')
+                        )
+                 )"
+            );
+            $stmt->execute();
+            return $stmt->rowCount();
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /** Pull any already-disposed assets missing from the report. */

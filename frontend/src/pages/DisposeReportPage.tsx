@@ -147,7 +147,7 @@ export default function DisposeReportPage() {
   const navigate = useNavigate();
   const canEdit = canManageAssets(user);
 
-  const [companyTab, setCompanyTab] = useState<CompanyTab>('IT');
+  const [companyTab, setCompanyTab] = useState<CompanyTab>('');
   const [category, setCategory] = useState('');
   const [reason, setReason] = useState('');
   const [q, setQ] = useState('');
