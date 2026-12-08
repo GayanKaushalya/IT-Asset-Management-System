@@ -439,7 +439,7 @@ export default function DisposeReportPage() {
                   <th>Type</th>
                   <th>Company</th>
                   <th>Brand / Model</th>
-                  <th className="col-sn">S/N</th>
+                  <th>S/N</th>
                   <th>Previous holder</th>
                   <th>Reason</th>
                   <th>Notes / replacement</th>
@@ -462,13 +462,7 @@ export default function DisposeReportPage() {
                         <div>{dash(r.brand)}</div>
                         <div style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>{dash(r.model)}</div>
                       </td>
-                      <td className="col-sn">
-                        <span className="cell-sn">
-                          {dash(r.serial_number) === '—'
-                            ? '—'
-                            : String(r.serial_number).replace(/(.{4})(?=.)/g, '$1\u200B')}
-                        </span>
-                      </td>
+                      <td>{dash(r.serial_number)}</td>
                       <td>{dash(r.previous_holder)}</td>
                       <td>
                         <span className={`dispose-pill${r.is_replacement ? ' is-replace' : ''}`}>

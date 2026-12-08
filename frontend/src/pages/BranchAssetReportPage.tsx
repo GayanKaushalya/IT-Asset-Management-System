@@ -574,13 +574,7 @@ export default function BranchAssetReportPage() {
                         <td>{dash(holderName(r))}</td>
                         <td>{dash(r.department_name)}</td>
                         <td>{dash(r.brand)}</td>
-                        <td className="col-sn">
-                          <span className="cell-sn">
-                            {dash(r.serial_number) === '—'
-                              ? '—'
-                              : String(r.serial_number).replace(/(.{4})(?=.)/g, '$1\u200B')}
-                          </span>
-                        </td>
+                        <td>{dash(r.serial_number)}</td>
                         <td>
                           <StatusBadge
                             status={String(r.status ?? '')}
