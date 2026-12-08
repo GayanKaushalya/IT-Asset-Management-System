@@ -277,13 +277,6 @@ function dash(v: unknown): string {
   return String(v);
 }
 
-/** Soft-wrap opportunities every 4 chars so long S/Ns stay fully visible without mid-glyph clipping. */
-function formatSerialDisplay(v: unknown): string {
-  const raw = dash(v);
-  if (raw === '—') return raw;
-  return raw.replace(/(.{4})(?=.)/g, '$1\u200B');
-}
-
 /** Format GB values without trailing .0 (e.g. 8.0 → "8", 8.5 → "8.5") */
 function formatGb(v: unknown): string {
   if (v === null || v === undefined || v === '') return '';
@@ -2621,8 +2614,10 @@ export default function AssetsPage() {
                           </td>
                         ) : null}
                         {!isSimTab ? (
-                          <td className="col-sn">
-                            <span className="cell-sn">{formatSerialDisplay(r.serial_number)}</span>
+                          <td className="col-sn" title={String(r.serial_number ?? '')}>
+                            <span className="cell-ellipsis" title={String(r.serial_number ?? '')}>
+                              {dash(r.serial_number)}
+                            </span>
                           </td>
                         ) : null}
                         <td className="col-assigned">
