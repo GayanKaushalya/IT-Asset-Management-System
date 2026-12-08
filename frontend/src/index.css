@@ -2216,18 +2216,18 @@ button.stat-card {
 
 /*
   Column budget for width:100% tables.
-  Extra space goes into name/assigned — NOT into actions (avoids Status→QR gap).
+  S/N, Status, Actions are fixed rem (full serials, no Status→QR gap).
+  Name / First Assigned absorb leftover width and ellipsis on one line.
 */
-.asset-data-table .col-type { width: 6%; }
-.asset-data-table .col-company { width: 6%; }
-.asset-data-table .col-tag { width: 11%; }
-.asset-data-table .col-name { width: 19%; }
-.asset-data-table .col-assigned { width: 19%; }
-.asset-data-table .col-location { width: 12%; }
-.asset-data-table .col-brand { width: 8%; }
-.asset-data-table .col-sn,
-.asset-data-table .col-sim,
-.asset-data-table .col-package { width: 12%; }
+.asset-data-table .col-type { width: 5%; }
+.asset-data-table .col-company { width: 5%; }
+.asset-data-table .col-tag { width: 10%; }
+.asset-data-table .col-name { width: 18%; }
+.asset-data-table .col-assigned { width: 18%; }
+.asset-data-table .col-location { width: 11%; }
+.asset-data-table .col-brand { width: 6%; }
+.asset-data-table .col-package { width: 10%; }
+
 .asset-data-table td.col-name,
 .asset-data-table td.col-assigned,
 .asset-data-table th.col-name,
@@ -2235,13 +2235,36 @@ button.stat-card {
   white-space: nowrap;
 }
 
-.asset-data-table td.col-sn,
 .asset-data-table td.col-location,
 .asset-data-table td.col-brand,
 .asset-data-table td.col-tag {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/*
+  S/N sized for full 22-char Acer serials (~181px text + padding).
+  Never ellipsis — names/location give way first.
+*/
+.asset-data-table thead th.col-sn,
+.asset-data-table tbody td.col-sn,
+.asset-data-table thead th.col-sim,
+.asset-data-table tbody td.col-sim {
+  width: 13.25rem;
+  min-width: 13.25rem;
+  max-width: 13.25rem !important;
+  white-space: nowrap;
+  overflow: hidden !important;
+  text-overflow: clip;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+}
+
+.asset-data-table td.col-sn .cell-oneline,
+.asset-data-table td.col-sim .cell-oneline {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 /*
@@ -2280,49 +2303,45 @@ button.stat-card {
 }
 
 .asset-data-table .col-location,
-.asset-data-table .col-brand,
-.asset-data-table .col-sn {
+.asset-data-table .col-brand {
   padding-left: 0.45rem;
   padding-right: 0.45rem;
 }
 
-/* Progressive column priority — keep ID, name, status, actions usable */
-@media (max-width: 1366px) {
+/*
+  Progressive hide order (keep S/N as long as possible):
+  type/company → brand → location → assigned
+*/
+@media (max-width: 1400px) {
   .asset-data-table .col-type,
   .asset-data-table .col-company {
     display: none;
   }
 
-  .asset-data-table .col-name { width: 22%; }
-  .asset-data-table .col-assigned { width: 22%; }
-  .asset-data-table .col-location { width: 13%; }
-  .asset-data-table .col-brand { width: 7%; }
-  .asset-data-table .col-sn { width: 14%; }
+  .asset-data-table .col-brand {
+    display: none;
+  }
+
+  .asset-data-table .col-tag { width: 12%; }
+  .asset-data-table .col-name { width: 24%; }
+  .asset-data-table .col-assigned { width: 24%; }
+  .asset-data-table .col-location { width: 14%; }
 }
 
-@media (max-width: 1200px) {
-  .asset-data-table .col-sn,
-  .asset-data-table .col-sim,
-  .asset-data-table .col-package,
-  .asset-data-table .col-brand {
+@media (max-width: 1100px) {
+  .asset-data-table .col-location {
     display: none;
   }
 
   .asset-data-table .col-tag { width: 14%; }
-  .asset-data-table .col-name { width: 28%; }
-  .asset-data-table .col-assigned { width: 28%; }
-  .asset-data-table .col-location { width: 16%; }
+  .asset-data-table .col-name { width: 30%; }
+  .asset-data-table .col-assigned { width: 30%; }
 }
 
 @media (max-width: 960px) {
-  .asset-data-table .col-location,
-  .asset-data-table .col-brand {
-    display: none;
-  }
-
-  .asset-data-table .col-tag { width: 18%; }
-  .asset-data-table .col-name { width: 36%; }
-  .asset-data-table .col-assigned { width: 34%; }
+  .asset-data-table .col-tag { width: 16%; }
+  .asset-data-table .col-name { width: 34%; }
+  .asset-data-table .col-assigned { width: 32%; }
 
   .asset-data-table thead th.col-actions,
   .asset-data-table tbody td.col-actions {
@@ -2337,8 +2356,17 @@ button.stat-card {
     display: none;
   }
 
-  .asset-data-table .col-tag { width: 26%; }
-  .asset-data-table .col-name { width: 52%; }
+  .asset-data-table .col-tag { width: 28%; }
+  .asset-data-table .col-name { width: 48%; }
+
+  .asset-data-table thead th.col-sn,
+  .asset-data-table tbody td.col-sn,
+  .asset-data-table thead th.col-sim,
+  .asset-data-table tbody td.col-sim {
+    width: 11.5rem;
+    min-width: 11.5rem;
+    max-width: 11.5rem !important;
+  }
 
   .asset-data-table thead th.col-actions,
   .asset-data-table tbody td.col-actions {
