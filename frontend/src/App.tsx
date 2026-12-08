@@ -4,6 +4,7 @@ import AppLayout from './components/AppLayout';
 import DateInputMinGuard from './components/DateInputMinGuard';
 import { ToastProvider } from './components/ui/Toast';
 import AssetsPage from './pages/Assets';
+import CctvPage from './pages/CctvPage';
 import CredentialsPage from './pages/Credentials';
 import DashboardPage from './pages/Dashboard';
 import LoginPage from './pages/Login';
@@ -52,10 +53,12 @@ export default function App() {
 
             <Route path="assets" element={<Navigate to="/assets/all" replace />} />
             <Route path="assets/pc" element={<Navigate to="/assets/all" replace />} />
+            <Route path="assets/cctv" element={<CctvPage />} />
             <Route path="assets/:category" element={<AssetsPage />} />
             <Route path="agreements" element={<AgreementsPage />} />
             <Route path="expenditures" element={<ExpenditurePage />} />
             <Route path="peripherals" element={<Navigate to="/assets/others" replace />} />
+            <Route path="settings/cctv" element={<Navigate to="/assets/cctv" replace />} />
 
             <Route path="credentials" element={<Navigate to="/credentials/emails" replace />} />
             <Route path="credentials/access-logs" element={<Navigate to="/credentials/emails" replace />} />

@@ -41,6 +41,7 @@ const groups: NavGroup[] = [
       { to: '/assets/mobile-phones', label: 'Mobile Phones', icon: <IconPhone /> },
       { to: '/assets/all', label: 'PC Inventory', icon: <IconPc /> },
       { to: '/assets/others', label: 'Other assets', icon: <IconOthers /> },
+      { to: '/assets/cctv', label: 'CCTV', icon: <IconCctv /> },
       { to: '/agreements', label: 'Agreements', icon: <IconAgreements /> },
     ],
   },
@@ -385,6 +386,17 @@ function IconOthers() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <path d="M9 9h6M9 12h6M9 15h4" />
+    </svg>
+  );
+}
+
+function IconCctv() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 10 14 6v8L3 10z" />
+      <circle cx="17.5" cy="10" r="2.5" />
+      <path d="M17.5 12.5V18" />
+      <path d="M14 18h7" />
     </svg>
   );
 }
