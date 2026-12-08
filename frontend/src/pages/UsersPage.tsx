@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyS
 import { DataTableShell } from '../components/ui/DataTable';
 import { Modal } from '../components/ui/Modal';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 import { useAuth } from '../auth/AuthContext';
 import { canManageUsers, isSuperAdmin } from '../auth/permissions';
@@ -14,12 +14,10 @@ const PAGE_SIZE_KEY = 'itams.users.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 
 type UserRow = {

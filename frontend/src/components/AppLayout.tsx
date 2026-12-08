@@ -87,16 +87,19 @@ const groups: NavGroup[] = [
   },
 ];
 
-const MOBILE_NAV_MAX = 720;
+/** Drawer nav on tablet/phone; collapsible rail on larger desktops. */
+const MOBILE_NAV_MAX = 1024;
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    // Prefer full sidebar; clear any old collapsed preference
-    localStorage.setItem('itam_sidebar', '0');
-  }, []);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('itam_sidebar') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Warm org meta cache once so Assets / Credentials skip cold round-trips
   useEffect(() => {
@@ -111,7 +114,25 @@ export default function AppLayout() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const shellClass = ['app-shell', mobileOpen ? 'mobile-nav-open' : ''].filter(Boolean).join(' ');
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('itam_sidebar', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
+
+  const shellClass = [
+    'app-shell',
+    collapsed ? 'sidebar-collapsed' : '',
+    mobileOpen ? 'mobile-nav-open' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className={shellClass}>
@@ -128,7 +149,17 @@ export default function AppLayout() {
           </div>
           <button
             type="button"
-            className="sidebar-toggle"
+            className="sidebar-toggle sidebar-toggle--desktop"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={toggleCollapsed}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              {collapsed ? <path d="M9 18l6-6-6-6" /> : <path d="M15 18l-6-6 6-6" />}
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="sidebar-toggle sidebar-toggle--mobile"
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
           >
@@ -252,13 +283,15 @@ export default function AppLayout() {
           background: var(--card);
           box-shadow: var(--shadow-md);
         }
-        @media (max-width: 720px) {
+        .sidebar-toggle--mobile { display: none; }
+        @media (max-width: 1024px) {
           .mobile-menu-fab { display: inline-grid; }
-          .sidebar-toggle { display: grid !important; }
+          .sidebar-toggle--desktop { display: none !important; }
+          .sidebar-toggle--mobile { display: grid !important; }
         }
-        @media (min-width: 721px) {
+        @media (min-width: 1025px) {
           #mobile-menu-btn { display: none !important; }
-          .sidebar-toggle { display: none !important; }
+          .sidebar-toggle--mobile { display: none !important; }
         }
       `}</style>
     </div>

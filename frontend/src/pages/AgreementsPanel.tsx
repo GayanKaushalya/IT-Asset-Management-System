@@ -5,7 +5,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { DataTableShell } from '../components/ui/DataTable';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { api, downloadAuthenticated } from '../services/client';
@@ -98,12 +98,10 @@ const CURRENCY_OPTIONS = [
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 
 function emptyForm(company: CompanyTab = 'ALL'): FormState {

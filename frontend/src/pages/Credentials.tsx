@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import ActionsMenu from '../components/ActionsMenu';
 import { ConfirmDialog } from '../components/ui/Modal';
@@ -6,7 +6,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import PaginationBar from '../components/ui/PaginationBar';
 import StatusBadge from '../components/ui/StatusBadge';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 import { getOrgMeta } from '../services/metaCache';
 import { useAuth } from '../auth/AuthContext';
@@ -45,12 +45,10 @@ const PAGE_SIZE_KEY = 'itams.credentials.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 type Row = Record<string, unknown>;
 type Company = { id: number; code: string; short_name: string; name: string };
@@ -879,18 +877,7 @@ export default function CredentialsPage() {
             </div>
           </div>
         </div>
-        <div
-          className={`asset-table-scroll${
-            pageSize === 10 && pagedRows.length >= 10 ? ' asset-table-scroll--fit-10' : ''
-          }`}
-          style={
-            pageSize === 10 && pagedRows.length >= 10
-              ? ({
-                  ['--asset-visible-rows']: String(Math.max(pagedRows.length, 1)),
-                } as CSSProperties)
-              : undefined
-          }
-        >
+        <div className="asset-table-scroll">
           <table className="table asset-data-table">
             <thead>
               <tr>

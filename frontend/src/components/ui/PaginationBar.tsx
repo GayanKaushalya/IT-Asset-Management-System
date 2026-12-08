@@ -129,7 +129,10 @@ export default function PaginationBar({
           border-radius: 6px;
           overflow: visible;
           background: var(--card);
-          flex-shrink: 0;
+          flex-shrink: 1;
+          min-width: 0;
+          max-width: 100%;
+          flex-wrap: wrap;
         }
         .pagination-btn,
         .pagination-page {
@@ -168,9 +171,16 @@ export default function PaginationBar({
           display: inline-flex;
           align-items: center;
           gap: 0.4rem;
-          min-width: 8.5rem;
+          min-width: 0;
+          max-width: 100%;
           justify-content: space-between;
           white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+          .pagination-page {
+            min-width: 0;
+            padding-inline: 0.4rem;
+          }
         }
         .pagination-caret {
           font-size: 0.7rem;

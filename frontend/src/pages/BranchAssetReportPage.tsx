@@ -5,7 +5,7 @@ import StatusBadge, { assetStatusLabel } from '../components/ui/StatusBadge';
 import AssetIcon from '../components/ui/AssetIcon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 import {
   getOrgMeta,
@@ -18,12 +18,10 @@ const PAGE_SIZE_KEY = 'itams.reports.branchAssets.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 
 type CompanyTab = 'IT' | 'IMS' | 'ISP';

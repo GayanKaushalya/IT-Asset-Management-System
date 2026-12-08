@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyS
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { PAGE_SIZE_OPTIONS, type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 import { getOrgMeta, type MetaCompany, type MetaDepartment, type MetaLocation } from '../services/metaCache';
 import { formatLkr } from './expenditureTypes';
@@ -78,12 +78,10 @@ const PAGE_SIZE_KEY = 'itams.expenditure.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if ((PAGE_SIZE_OPTIONS as readonly number[]).includes(raw)) return raw as PageSize;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 5;
 }
 
 type SpendRow = {

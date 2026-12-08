@@ -381,11 +381,15 @@ a {
 }
 
 .page--fill {
-  height: 100%;
-  min-height: 0;
+  /* Grow with content; page scroll lives on .main-content — no nested table panes */
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  height: auto;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   padding-bottom: 0.75rem;
   gap: 0.65rem;
 }
@@ -408,21 +412,15 @@ a {
   margin-bottom: 0;
 }
 
-.page--fill:has(.asset-table-scroll--fit-10) .asset-filter-panel {
-  padding: 0.45rem 0.75rem 0.4rem;
-}
-
-.page--fill:has(.asset-table-scroll--fit-10) .asset-filter-footer {
-  margin-top: 0.35rem;
-}
-
 .list-card,
 .asset-list-card {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   padding-top: 0.85rem;
   padding-bottom: 0.75rem;
 }
@@ -442,116 +440,65 @@ a {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+  min-width: 0;
 }
 
 .list-card-footer {
   flex-shrink: 0;
   margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
 }
 
 .asset-table-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
   margin-top: 0.35rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: none;
-  /* Keep full cell text reachable on every tab */
-  scrollbar-gutter: stable;
 }
 
-/* 10 rows/page: pane fills the card; rows share height evenly and stay clipped to fit */
-.page--fill:has(.asset-table-scroll--fit-10) {
-  gap: 0.45rem;
-  overflow: hidden;
-}
-
-.asset-list-card:has(.asset-table-scroll--fit-10) {
-  overflow: hidden;
-}
-
+/* Legacy fit-10 class kept inert so older markup cannot revive nested scroll */
 .asset-table-scroll--fit-10 {
-  --asset-head-h: 2.2rem;
-  --asset-visible-rows: 10;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.asset-table-scroll--fit-10 .asset-data-table,
-.asset-table-scroll--fit-10 .table {
-  width: max-content;
-  min-width: 100%;
-  height: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.asset-table-scroll--fit-10 .asset-data-table thead th,
-.asset-table-scroll--fit-10 .table thead th {
-  height: var(--asset-head-h);
-  max-height: var(--asset-head-h);
-  box-sizing: border-box;
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-}
-
-.asset-table-scroll--fit-10 .asset-data-table tbody tr,
-.asset-table-scroll--fit-10 .table tbody tr {
-  height: calc((100% - var(--asset-head-h)) / var(--asset-visible-rows));
-  max-height: calc((100% - var(--asset-head-h)) / var(--asset-visible-rows));
-}
-
-.asset-table-scroll--fit-10 .asset-data-table tbody td,
-.asset-table-scroll--fit-10 .table tbody td {
-  height: auto;
-  max-height: none;
-  vertical-align: middle;
-  overflow: visible;
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
-  box-sizing: border-box;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 .asset-table-scroll .table,
 .asset-table-scroll .asset-data-table {
   margin: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .asset-table-scroll .asset-data-table th,
 .asset-table-scroll .asset-data-table td {
-  padding: 0.55rem 0.85rem;
+  padding: 0.55rem 0.75rem;
 }
 
-.asset-table-scroll--fit-10 .asset-data-table th,
-.asset-table-scroll--fit-10 .asset-data-table td {
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
-}
-
-.asset-table-scroll--fit-10 .asset-data-table .col-location,
 .asset-table-scroll .asset-data-table .col-location {
-  padding-left: 0.85rem;
-  padding-right: 1.15rem;
+  padding-left: 0.75rem;
+  padding-right: 0.85rem;
 }
 
-.asset-table-scroll--fit-10 .asset-data-table .col-brand,
 .asset-table-scroll .asset-data-table .col-brand {
-  padding-left: 1rem;
-  padding-right: 1.15rem;
+  padding-left: 0.75rem;
+  padding-right: 0.85rem;
 }
 
-.asset-table-scroll--fit-10 .asset-data-table .col-sn,
 .asset-table-scroll .asset-data-table .col-sn {
-  padding-left: 1rem;
-  padding-right: 1.25rem;
+  padding-left: 0.75rem;
+  padding-right: 0.9rem;
 }
 
 .asset-table-scroll .asset-data-table .status-badge {
@@ -562,23 +509,6 @@ a {
 .asset-table-scroll .asset-data-table .status-badge-icon {
   width: 0.78rem;
   height: 0.78rem;
-}
-
-.asset-table-scroll .table thead th,
-.asset-table-scroll .asset-data-table thead th,
-.asset-table-scroll .org-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: color-mix(in srgb, var(--bg) 72%, var(--card)) !important;
-  box-shadow: inset 0 -1px 0 var(--border-strong);
-}
-
-/* Sticky header fights equal-row fill — keep header in normal flow for 10/page */
-.asset-table-scroll--fit-10 .asset-data-table thead th,
-.asset-table-scroll--fit-10 .table thead th {
-  position: static;
-  box-shadow: inset 0 -1px 0 var(--border-strong);
 }
 
 .page--fill.org-directory .org-section-tabs {
@@ -598,7 +528,7 @@ a {
 
 .page--fill > .list-card,
 .page--fill > .asset-list-card {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
 }
 
@@ -757,6 +687,8 @@ a {
 .asset-data-table,
 .org-table {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.875rem;
@@ -785,7 +717,8 @@ a {
   letter-spacing: 0.08em;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .table tbody td,
@@ -822,7 +755,9 @@ a {
 
 .table-wrap {
   width: 100%;
-  overflow: auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
@@ -1500,8 +1435,9 @@ button.stat-card {
 }
 
 .toolbar .input {
-  flex: 1;
-  min-width: 160px;
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.32rem 0.7rem;
   font-size: 0.84rem;
   min-height: 0;
@@ -1518,9 +1454,9 @@ button.stat-card {
 }
 
 .toolbar .toolbar-filter {
-  flex: 0 0 auto;
-  min-width: 140px;
-  max-width: 200px;
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
   width: auto;
 }
 
@@ -1659,17 +1595,44 @@ button.stat-card {
   cursor: default;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .asset-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .asset-filter-grid--search-type {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+  }
+}
+
+@media (max-width: 720px) {
+  .asset-filter-grid,
+  .asset-filter-grid--search-type {
     grid-template-columns: 1fr;
+  }
+
+  .asset-filter-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .asset-filter-footer .table-settings,
+  .asset-filter-footer .pagination-bar,
+  .list-card-footer .table-settings,
+  .list-card-footer .pagination-bar {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 
 /* ---------- App shell ---------- */
 .app-shell {
   display: flex;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   max-height: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background:
@@ -1812,6 +1775,7 @@ button.stat-card {
 
 .nav-item {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 0.55rem;
   padding: 0.42rem 0.65rem;
@@ -1849,6 +1813,13 @@ button.stat-card {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-tooltip {
@@ -1937,7 +1908,9 @@ button.stat-card {
 }
 
 .main-pane {
-  flex: 1;
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -2126,15 +2099,21 @@ button.stat-card {
 
 .main-content {
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
 .main-content .page {
-  padding-right: 3.5rem;
+  padding-right: clamp(1rem, 2vw, 3.5rem);
   box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .main-content .page:not(.page--fill) {
@@ -2142,55 +2121,73 @@ button.stat-card {
 }
 
 .main-content:has(.page--fill) {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: block;
 }
 
 .main-content:has(.page--fill) > .page--fill {
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  min-height: 100%;
+  height: auto;
 }
 
 /*
-  All tabs: every value fully visible on one line.
-  Columns size to content; table scrolls horizontally instead of truncating.
+  Inventory tables fill the content width.
+  Flexible columns + wrap — no max-content width that forces horizontal scroll.
 */
 .asset-data-table {
-  table-layout: auto;
-  width: max-content;
-  min-width: 100%;
+  table-layout: fixed;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
 }
 
 .asset-data-table tbody tr {
-  height: 3.45rem;
+  height: auto;
 }
 
 .asset-data-table tbody td {
-  height: 3.45rem;
+  height: auto;
   vertical-align: middle;
   box-sizing: border-box;
-  overflow: visible;
-  white-space: nowrap;
-  padding: 0.55rem 0.9rem;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
+  padding: 0.55rem 0.75rem;
+  min-width: 0;
 }
 
 .asset-data-table thead th {
-  white-space: nowrap;
-  padding: 0.7rem 0.9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0.65rem 0.75rem;
+  vertical-align: bottom;
+  min-width: 0;
 }
 
 .cell-oneline {
-  display: inline-block;
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
-  max-width: none;
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.35;
 }
 
 .cell-oneline--strong {
   font-weight: 700;
   color: var(--heading);
+}
+
+.cell-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .table td.col-sn,
@@ -2200,46 +2197,109 @@ button.stat-card {
   letter-spacing: -0.01em;
 }
 
-/* Hug content — no forced % widths that clip or invent gaps */
-.asset-data-table .col-type,
-.asset-data-table .col-tag,
-.asset-data-table .col-location,
-.asset-data-table .col-brand,
-.asset-data-table .col-sn,
-.asset-data-table .col-status,
-.asset-data-table .col-actions {
-  width: 1%;
-  white-space: nowrap;
+.asset-data-table .col-type {
+  width: 7%;
+}
+
+.asset-data-table .col-tag {
+  width: 11%;
 }
 
 .asset-data-table .col-name,
 .asset-data-table .col-assigned {
-  white-space: nowrap;
+  width: 16%;
 }
 
 .asset-data-table .col-location {
-  padding-left: 0.85rem;
-  padding-right: 1.15rem;
-  min-width: 8.5rem;
+  width: 12%;
 }
 
 .asset-data-table .col-brand {
-  padding-left: 1rem;
-  padding-right: 1.15rem;
-  min-width: 5.5rem;
+  width: 10%;
 }
 
 .asset-data-table .col-sn {
-  padding-left: 1rem;
-  padding-right: 1.25rem;
-  min-width: 12rem;
+  width: 14%;
 }
 
-.asset-data-table th.col-location,
-.asset-data-table th.col-brand,
-.asset-data-table th.col-sn {
-  padding-left: 1rem;
-  padding-right: 1.15rem;
+.asset-data-table .col-status {
+  width: 9%;
+  white-space: nowrap;
+}
+
+.asset-data-table .col-actions {
+  width: 7%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.asset-data-table .col-location,
+.asset-data-table .col-brand,
+.asset-data-table .col-sn {
+  padding-left: 0.75rem;
+  padding-right: 0.85rem;
+}
+
+/* Progressive column priority — keep ID, name, status, actions usable */
+@media (max-width: 1280px) {
+  .asset-data-table .col-type,
+  .asset-data-table .col-company {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .asset-data-table .col-sn,
+  .asset-data-table .col-sim,
+  .asset-data-table .col-package {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .asset-data-table .col-location,
+  .asset-data-table .col-brand {
+    display: none;
+  }
+
+  .asset-data-table .col-tag {
+    width: 22%;
+  }
+
+  .asset-data-table .col-name,
+  .asset-data-table .col-assigned {
+    width: 28%;
+  }
+
+  .asset-data-table .col-status {
+    width: 14%;
+  }
+
+  .asset-data-table .col-actions {
+    width: 10%;
+  }
+}
+
+@media (max-width: 640px) {
+  .asset-data-table .col-assigned {
+    display: none;
+  }
+
+  .asset-data-table .col-tag {
+    width: 30%;
+  }
+
+  .asset-data-table .col-name {
+    width: 42%;
+  }
+
+  .asset-data-table .col-status {
+    width: 16%;
+  }
+
+  .asset-data-table .col-actions {
+    width: 12%;
+  }
 }
 
 
@@ -2402,16 +2462,15 @@ html[data-theme='dark'] .tab-btn.active {
   }
 }
 
-/* Full sidebar stays visible on laptop / tablet landscape.
-   Off-canvas drawer only on small phones. */
-@media (max-width: 720px) {
+/* Tablet / phone: off-canvas navigation drawer (no permanent sidebar width). */
+@media (max-width: 1024px) {
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
     height: 100%;
     max-height: 100%;
-    width: var(--sidebar-width) !important;
+    width: min(var(--sidebar-width), 88vw) !important;
     transform: translateX(-105%);
     box-shadow: var(--shadow-lg);
   }
@@ -2427,44 +2486,7 @@ html[data-theme='dark'] .tab-btn.active {
     transform: translateX(0);
   }
 
-  /* Always show full labels in the phone drawer */
-  .app-shell.sidebar-collapsed .sidebar-brand-text,
-  .app-shell.sidebar-collapsed .nav-group-title,
-  .app-shell.sidebar-collapsed .nav-label,
-  .app-shell.sidebar-collapsed .sidebar-user-meta,
-  .app-shell.sidebar-collapsed .sidebar-signout-label {
-    display: initial;
-  }
-
-  .app-shell.sidebar-collapsed .nav-item {
-    justify-content: flex-start;
-    padding: 0.5rem 0.65rem;
-  }
-
-  .mobile-nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 35;
-    animation: fade-in var(--motion-fast);
-  }
-
-  .header-profile-meta {
-    display: none;
-  }
-
-  .header-chip {
-    display: none;
-  }
-}
-
-/* Laptop and up: sidebar always fully expanded (labels visible) */
-@media (min-width: 721px) {
-  .app-shell.sidebar-collapsed .sidebar {
-    width: var(--sidebar-width);
-  }
-
+  /* Drawer always shows full labels even if desktop was collapsed */
   .app-shell.sidebar-collapsed .sidebar-brand-text,
   .app-shell.sidebar-collapsed .nav-group-title,
   .app-shell.sidebar-collapsed .nav-label,
@@ -2486,7 +2508,25 @@ html[data-theme='dark'] .tab-btn.active {
     display: none;
   }
 
-  .sidebar-toggle {
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 35;
+    animation: fade-in var(--motion-fast);
+  }
+
+  .main-content .page {
+    padding-left: clamp(1rem, 3vw, 1.5rem);
+    padding-right: clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .header-profile-meta {
+    display: none;
+  }
+
+  .header-chip {
     display: none;
   }
 }

@@ -1,6 +1,5 @@
 import {
   FormEvent,
-  type CSSProperties,
   type ReactNode,
   type SVGProps,
   useEffect,
@@ -22,7 +21,7 @@ import StatusBadge, {
   assetStatusTone,
   type BadgeTone,
 } from '../components/ui/StatusBadge';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import PaginationBar from '../components/ui/PaginationBar';
 import { api } from '../services/client';
 import { getOrgMeta } from '../services/metaCache';
@@ -39,12 +38,10 @@ const PAGE_SIZE_KEY = 'itams.assets.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 50;
 }
 type Asset = Record<string, unknown>;
 type Company = { id: number; code: string; short_name: string; name: string };
@@ -2326,18 +2323,7 @@ export default function AssetsPage() {
             />
           </div>
         )}
-        <div
-          className={`asset-table-scroll${
-            pageSize === 10 && rows.length >= 10 ? ' asset-table-scroll--fit-10' : ''
-          }`}
-          style={
-            pageSize === 10 && rows.length >= 10
-              ? ({
-                  ['--asset-visible-rows']: String(Math.max(rows.length, 1)),
-                } as CSSProperties)
-              : undefined
-          }
-        >
+        <div className="asset-table-scroll">
           <table className="table asset-data-table">
             <thead>
               <tr>

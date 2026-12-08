@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 
-export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100, 500] as const;
+export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
+
+/** Map legacy stored sizes (5/20/500) onto the supported set. */
+export function normalizePageSize(raw: unknown, fallback: PageSize = 10): PageSize {
+  const n = Number(raw);
+  if (n === 10 || n === 25 || n === 50 || n === 100) return n;
+  if (n === 5) return 10;
+  if (n === 20) return 25;
+  if (n === 500) return 100;
+  return fallback;
+}
 
 type Props = {
   pageSize: PageSize;
@@ -96,6 +106,9 @@ export default function TableSettingsMenu({
           gap: 0.65rem;
           margin-left: auto;
           flex-shrink: 0;
+          min-width: 0;
+          flex-wrap: wrap;
+          justify-content: flex-end;
         }
         .table-settings-range {
           color: var(--muted);
@@ -125,7 +138,8 @@ export default function TableSettingsMenu({
           top: calc(100% + 0.35rem);
           right: 0;
           z-index: 40;
-          min-width: 260px;
+          min-width: 220px;
+          max-width: min(280px, 92vw);
           background: var(--card);
           border: 1px solid var(--border);
           border-radius: 10px;
@@ -142,7 +156,7 @@ export default function TableSettingsMenu({
         }
         .table-settings-sizes {
           display: grid;
-          grid-template-columns: repeat(6, 1fr);
+          grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 0.3rem;
         }
         .table-settings-size {

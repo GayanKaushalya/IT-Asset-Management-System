@@ -5,7 +5,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { DataTableShell } from '../components/ui/DataTable';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../auth/AuthContext';
@@ -20,12 +20,10 @@ const PAGE_SIZE_KEY = 'itams.org.employees.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 
 const SECTIONS: { id: OrgSection; label: string; hint: string; icon: ReactNode }[] = [

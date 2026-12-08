@@ -5,19 +5,17 @@ import StatusBadge from '../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { DataTableShell } from '../components/ui/DataTable';
 import PaginationBar from '../components/ui/PaginationBar';
-import TableSettingsMenu, { type PageSize } from '../components/ui/TableSettingsMenu';
+import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 
 const PAGE_SIZE_KEY = 'itams.reports.assets.pageSize';
 
 function readStoredPageSize(): PageSize {
   try {
-    const raw = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    if (raw === 5 || raw === 10 || raw === 20 || raw === 50 || raw === 100 || raw === 500) return raw;
+    return normalizePageSize(localStorage.getItem(PAGE_SIZE_KEY), 10);
   } catch {
-    /* ignore */
+    return 10;
   }
-  return 10;
 }
 
 type CompanyTab = 'ALL' | 'IT' | 'IMS' | 'ISP';
@@ -921,15 +919,26 @@ export default function AssetReportsPage() {
         .arp-history-empty span { color: var(--arp-muted); }
 
         .arp-asset-table-wrap {
-          overflow-x: auto;
+          overflow: visible;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
           margin-bottom: 0.35rem;
           border: 1px solid var(--arp-line);
           border-radius: 12px;
         }
         .arp-asset-table {
           width: 100%;
+          max-width: 100%;
+          table-layout: fixed;
           border-collapse: collapse;
           font-size: 0.84rem;
+        }
+        .arp-asset-table th,
+        .arp-asset-table td {
+          overflow-wrap: anywhere;
+          word-break: normal;
+          min-width: 0;
         }
         .arp-asset-table th {
           text-align: left;
