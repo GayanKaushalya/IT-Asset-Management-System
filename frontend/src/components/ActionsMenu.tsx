@@ -165,7 +165,7 @@ export default function ActionsMenu({
             onClick={() => run(onQr)}
           >
             <IconQr />
-            QR
+            <span className="actions-qr-label">QR</span>
           </button>
         ) : null}
         <div className="actions-split">
@@ -177,7 +177,7 @@ export default function ActionsMenu({
             title={viewLabel}
           >
             <IconEye />
-            {viewLabel}
+            <span className="actions-view-label">{viewLabel}</span>
           </button>
           <button
             ref={triggerRef}
@@ -199,53 +199,71 @@ export default function ActionsMenu({
       <style>{`
         .actions-menu {
           position: relative;
-          display: inline-block;
+          display: block;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
         }
         .actions-row {
-          display: inline-flex;
+          display: flex;
           align-items: center;
-          gap: 0.35rem;
+          justify-content: flex-end;
+          gap: 0.28rem;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
         }
         .actions-qr-btn {
           display: inline-flex;
           align-items: center;
-          gap: 0.3rem;
+          justify-content: center;
+          gap: 0.2rem;
           border: 1px solid var(--border);
-          border-radius: 8px;
+          border-radius: 7px;
           background: var(--card);
           color: var(--primary);
-          padding: 0.4rem 0.55rem;
+          padding: 0.28rem 0.4rem;
           font-weight: 700;
-          font-size: 0.82rem;
+          font-size: 0.72rem;
+          line-height: 1;
           cursor: pointer;
+          flex: 0 0 auto;
         }
         .actions-qr-btn:hover {
           background: var(--primary-muted);
           border-color: var(--primary);
         }
         .actions-qr-btn svg {
-          width: 0.95rem;
-          height: 0.95rem;
+          width: 0.85rem;
+          height: 0.85rem;
+        }
+        .actions-qr-label {
+          display: inline;
         }
         .actions-split {
           display: inline-flex;
           align-items: stretch;
           border: 1px solid var(--border);
-          border-radius: 8px;
+          border-radius: 7px;
           overflow: hidden;
           background: var(--card);
+          flex: 0 1 auto;
+          min-width: 0;
+          max-width: 100%;
         }
         .actions-menu-primary {
           display: inline-flex;
           align-items: center;
-          gap: 0.4rem;
+          gap: 0.28rem;
           border: none;
           background: var(--card);
           color: var(--text, #111827);
-          padding: 0.4rem 0.7rem;
+          padding: 0.28rem 0.45rem;
           font-weight: 650;
-          font-size: 0.86rem;
+          font-size: 0.75rem;
+          line-height: 1;
           cursor: pointer;
+          min-width: 0;
         }
         .actions-menu-primary:hover:not(:disabled) {
           background: var(--bg-elevated);
@@ -256,8 +274,8 @@ export default function ActionsMenu({
         }
         .actions-menu-primary svg,
         .actions-menu-item svg {
-          width: 0.95rem;
-          height: 0.95rem;
+          width: 0.85rem;
+          height: 0.85rem;
           flex-shrink: 0;
         }
         .actions-menu-trigger {
@@ -268,11 +286,28 @@ export default function ActionsMenu({
           border-left: 1px solid var(--border);
           background: var(--card);
           color: var(--text, #111827);
-          padding: 0 0.45rem;
+          padding: 0 0.32rem;
           cursor: pointer;
+          flex: 0 0 auto;
         }
         .actions-menu-trigger:hover {
           background: var(--bg-elevated);
+        }
+        .actions-view-label {
+          display: inline;
+        }
+        @media (max-width: 1100px) {
+          .actions-qr-label {
+            display: none;
+          }
+        }
+        @media (max-width: 640px) {
+          .actions-view-label {
+            display: none;
+          }
+          .actions-menu-primary {
+            padding: 0.28rem 0.35rem;
+          }
         }
         .actions-menu-panel {
           padding: 0.35rem;

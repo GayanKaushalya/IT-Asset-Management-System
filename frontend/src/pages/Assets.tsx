@@ -2165,12 +2165,9 @@ export default function AssetsPage() {
         isOthersView ? (
           <div className="asset-filter-panel">
             <div
-              className="asset-filter-grid"
-              style={
-                isAllView || isOthersView
-                  ? { gridTemplateColumns: 'minmax(12rem, 1fr) minmax(0, 1.6fr) minmax(9rem, 0.85fr)' }
-                  : undefined
-              }
+              className={`asset-filter-grid${
+                isAllView || isOthersView ? ' asset-filter-grid--branch-search-status' : ''
+              }`}
             >
               {isAllView || isOthersView ? (
                 <label className="asset-filter-field">
@@ -5488,25 +5485,28 @@ export default function AssetsPage() {
           background: var(--success-soft); color: var(--success);
         }
         .person-name-cell {
-          display: inline-flex;
+          display: flex;
           flex-direction: column;
           align-items: flex-start;
           justify-content: center;
-          gap: 0.1rem;
-          line-height: 1.2;
-          max-width: none;
+          gap: 0.12rem;
+          line-height: 1.3;
+          width: 100%;
+          max-width: 100%;
           min-width: 0;
-          overflow: visible;
+          overflow: hidden;
         }
         .person-name-text {
           color: var(--heading);
           font-weight: 700;
           font-size: 0.8rem;
-          white-space: nowrap;
-          overflow: visible;
-          text-overflow: clip;
-          max-width: none;
-          display: inline-block;
+          white-space: normal;
+          overflow-wrap: break-word;
+          word-break: normal;
+          overflow: hidden;
+          max-width: 100%;
+          min-width: 0;
+          display: block;
         }
         .person-sign {
           display: inline-block; border-radius: 999px;
