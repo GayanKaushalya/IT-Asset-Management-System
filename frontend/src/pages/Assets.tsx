@@ -2322,6 +2322,22 @@ export default function AssetsPage() {
         )}
         <div className="asset-table-scroll">
           <table className="table asset-data-table">
+            {!isOthersView ? (
+              <colgroup>
+                {showTypeCol ? <col className="col-type" /> : null}
+                <col className="col-tag" />
+                {showCompanyCol ? <col className="col-company" /> : null}
+                <col className="col-name" />
+                {showLocationCol ? <col className="col-location" /> : null}
+                {showBrandCol ? <col className="col-brand" /> : null}
+                {showSimNumberCol ? <col className="col-sim" /> : null}
+                {showPackageCol ? <col className="col-package" /> : null}
+                {!isSimTab ? <col className="col-sn" /> : null}
+                <col className="col-assigned" />
+                <col className="col-status" />
+                <col className="col-actions" />
+              </colgroup>
+            ) : null}
             <thead>
               <tr>
                 {isOthersView ? (
@@ -2574,8 +2590,10 @@ export default function AssetsPage() {
                           </td>
                         ) : null}
                         {showBrandCol ? (
-                          <td className="col-brand">
-                            <span className="cell-oneline">{dash(r.brand)}</span>
+                          <td className="col-brand" title={String(r.brand ?? '')}>
+                            <span className="cell-ellipsis" title={String(r.brand ?? '')}>
+                              {dash(r.brand)}
+                            </span>
                           </td>
                         ) : null}
                         {showSimNumberCol ? (
@@ -2596,8 +2614,8 @@ export default function AssetsPage() {
                           </td>
                         ) : null}
                         {!isSimTab ? (
-                          <td className="col-sn">
-                            <span className="cell-oneline" title={String(r.serial_number ?? '')}>
+                          <td className="col-sn" title={String(r.serial_number ?? '')}>
+                            <span className="cell-ellipsis" title={String(r.serial_number ?? '')}>
                               {dash(r.serial_number)}
                             </span>
                           </td>
@@ -5489,8 +5507,8 @@ export default function AssetsPage() {
           flex-direction: column;
           align-items: flex-start;
           justify-content: center;
-          gap: 0.12rem;
-          line-height: 1.3;
+          gap: 0.18rem;
+          line-height: 1.35;
           width: 100%;
           max-width: 100%;
           min-width: 0;
@@ -5503,6 +5521,7 @@ export default function AssetsPage() {
           white-space: normal;
           overflow-wrap: break-word;
           word-break: normal;
+          hyphens: manual;
           overflow: hidden;
           max-width: 100%;
           min-width: 0;
@@ -5510,7 +5529,7 @@ export default function AssetsPage() {
         }
         .person-sign {
           display: inline-block; border-radius: 999px;
-          padding: 0.04rem 0.38rem; font-size: 0.58rem; font-weight: 700;
+          padding: 0.05rem 0.4rem; font-size: 0.58rem; font-weight: 700;
           line-height: 1.15;
           flex-shrink: 0;
         }
