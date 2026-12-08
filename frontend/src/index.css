@@ -2188,9 +2188,9 @@ button.stat-card {
   display: block;
   max-width: 100%;
   min-width: 0;
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.35;
 }
 
@@ -2214,78 +2214,76 @@ button.stat-card {
   letter-spacing: -0.01em;
 }
 
-/* Laptop / PC inventory column budget (~100%). Actions needs real space for QR+View. */
-.asset-data-table .col-type {
-  width: 6%;
-}
-
-.asset-data-table .col-company {
-  width: 6%;
-}
-
-.asset-data-table .col-tag {
-  width: 11%;
-}
-
-.asset-data-table .col-name {
-  width: 15%;
-}
-
-.asset-data-table .col-assigned {
-  width: 16%;
-}
-
-.asset-data-table .col-location {
-  width: 11%;
-}
-
-.asset-data-table .col-brand {
-  width: 7%;
-}
-
+/*
+  Column budget for width:100% tables.
+  Extra space goes into name/assigned — NOT into actions (avoids Status→QR gap).
+*/
+.asset-data-table .col-type { width: 6%; }
+.asset-data-table .col-company { width: 6%; }
+.asset-data-table .col-tag { width: 11%; }
+.asset-data-table .col-name { width: 19%; }
+.asset-data-table .col-assigned { width: 19%; }
+.asset-data-table .col-location { width: 12%; }
+.asset-data-table .col-brand { width: 8%; }
 .asset-data-table .col-sn,
 .asset-data-table .col-sim,
-.asset-data-table .col-package {
-  width: 12%;
+.asset-data-table .col-package { width: 12%; }
+.asset-data-table td.col-name,
+.asset-data-table td.col-assigned,
+.asset-data-table th.col-name,
+.asset-data-table th.col-assigned {
+  white-space: nowrap;
 }
 
-.asset-data-table .col-status {
-  width: 10%;
-  white-space: normal;
+.asset-data-table td.col-sn,
+.asset-data-table td.col-location,
+.asset-data-table td.col-brand,
+.asset-data-table td.col-tag {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+  Status + Actions use fixed rem widths (cannot grow).
+  Leftover table width goes into Name / First Assigned — no Status→QR gap.
+*/
+.asset-data-table thead th.col-status,
+.asset-data-table tbody td.col-status {
+  width: 6.75rem;
+  max-width: 6.75rem !important;
+  min-width: 6.75rem;
+  white-space: nowrap;
+  overflow: hidden !important;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
 }
 
 .asset-data-table .col-status .status-badge {
   max-width: 100%;
   box-sizing: border-box;
-  white-space: normal !important;
-  overflow-wrap: break-word;
+  white-space: nowrap !important;
   line-height: 1.2;
-  justify-content: flex-start;
 }
 
-.asset-data-table .col-actions {
-  /* Fixed rem width so QR+View always fit under table-layout:fixed */
-  width: 8.75rem;
+.asset-data-table thead th.col-actions,
+.asset-data-table tbody td.col-actions {
+  width: 9rem;
+  max-width: 9rem !important;
+  min-width: 9rem;
   white-space: nowrap;
   text-align: right;
-  overflow: visible;
-  max-width: none;
-}
-
-.asset-data-table td.col-actions,
-.asset-data-table th.col-actions {
-  width: 8.75rem;
-  overflow: visible;
-  max-width: none;
+  overflow: hidden !important;
   padding-left: 0.3rem;
   padding-right: 0.35rem;
+  vertical-align: middle;
 }
 
 .asset-data-table .col-location,
 .asset-data-table .col-brand,
 .asset-data-table .col-sn {
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
+  padding-left: 0.45rem;
+  padding-right: 0.45rem;
 }
 
 /* Progressive column priority — keep ID, name, status, actions usable */
@@ -2295,41 +2293,25 @@ button.stat-card {
     display: none;
   }
 
-  .asset-data-table .col-brand {
-    width: 8%;
-  }
-
-  .asset-data-table .col-actions,
-  .asset-data-table td.col-actions,
-  .asset-data-table th.col-actions {
-    width: 7.75rem;
-  }
+  .asset-data-table .col-name { width: 22%; }
+  .asset-data-table .col-assigned { width: 22%; }
+  .asset-data-table .col-location { width: 13%; }
+  .asset-data-table .col-brand { width: 7%; }
+  .asset-data-table .col-sn { width: 14%; }
 }
 
 @media (max-width: 1200px) {
   .asset-data-table .col-sn,
   .asset-data-table .col-sim,
-  .asset-data-table .col-package {
+  .asset-data-table .col-package,
+  .asset-data-table .col-brand {
     display: none;
   }
 
-  .asset-data-table .col-name {
-    width: 22%;
-  }
-
-  .asset-data-table .col-assigned {
-    width: 22%;
-  }
-
-  .asset-data-table .col-location {
-    width: 14%;
-  }
-
-  .asset-data-table .col-actions,
-  .asset-data-table td.col-actions,
-  .asset-data-table th.col-actions {
-    width: 7.25rem;
-  }
+  .asset-data-table .col-tag { width: 14%; }
+  .asset-data-table .col-name { width: 28%; }
+  .asset-data-table .col-assigned { width: 28%; }
+  .asset-data-table .col-location { width: 16%; }
 }
 
 @media (max-width: 960px) {
@@ -2338,26 +2320,15 @@ button.stat-card {
     display: none;
   }
 
-  .asset-data-table .col-tag {
-    width: 20%;
-  }
+  .asset-data-table .col-tag { width: 18%; }
+  .asset-data-table .col-name { width: 36%; }
+  .asset-data-table .col-assigned { width: 34%; }
 
-  .asset-data-table .col-name {
-    width: 30%;
-  }
-
-  .asset-data-table .col-assigned {
-    width: 28%;
-  }
-
-  .asset-data-table .col-status {
-    width: 12%;
-  }
-
-  .asset-data-table .col-actions,
-  .asset-data-table td.col-actions,
-  .asset-data-table th.col-actions {
-    width: 7.25rem;
+  .asset-data-table thead th.col-actions,
+  .asset-data-table tbody td.col-actions {
+    width: 7.5rem;
+    max-width: 7.5rem !important;
+    min-width: 7.5rem;
   }
 }
 
@@ -2366,22 +2337,14 @@ button.stat-card {
     display: none;
   }
 
-  .asset-data-table .col-tag {
-    width: 26%;
-  }
+  .asset-data-table .col-tag { width: 26%; }
+  .asset-data-table .col-name { width: 52%; }
 
-  .asset-data-table .col-name {
-    width: 34%;
-  }
-
-  .asset-data-table .col-status {
-    width: 20%;
-  }
-
-  .asset-data-table .col-actions,
-  .asset-data-table td.col-actions,
-  .asset-data-table th.col-actions {
-    width: 5.5rem;
+  .asset-data-table thead th.col-actions,
+  .asset-data-table tbody td.col-actions {
+    width: 5.75rem;
+    max-width: 5.75rem !important;
+    min-width: 5.75rem;
   }
 }
 

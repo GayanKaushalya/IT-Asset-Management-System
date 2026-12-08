@@ -199,19 +199,18 @@ export default function ActionsMenu({
       <style>{`
         .actions-menu {
           position: relative;
-          display: block;
-          width: 100%;
-          max-width: 100%;
-          min-width: 0;
+          display: inline-block;
+          width: auto;
+          max-width: none;
+          vertical-align: middle;
         }
         .actions-row {
-          display: flex;
+          display: inline-flex;
           align-items: center;
           justify-content: flex-end;
           gap: 0.28rem;
-          width: 100%;
-          max-width: 100%;
-          min-width: 0;
+          width: auto;
+          max-width: none;
         }
         .actions-qr-btn {
           display: inline-flex;
@@ -247,9 +246,7 @@ export default function ActionsMenu({
           border-radius: 7px;
           overflow: hidden;
           background: var(--card);
-          flex: 0 1 auto;
-          min-width: 0;
-          max-width: 100%;
+          flex: 0 0 auto;
         }
         .actions-menu-primary {
           display: inline-flex;

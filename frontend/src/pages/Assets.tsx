@@ -5500,10 +5500,9 @@ export default function AssetsPage() {
           color: var(--heading);
           font-weight: 700;
           font-size: 0.8rem;
-          white-space: normal;
-          overflow-wrap: break-word;
-          word-break: normal;
+          white-space: nowrap;
           overflow: hidden;
+          text-overflow: ellipsis;
           max-width: 100%;
           min-width: 0;
           display: block;
