@@ -890,7 +890,7 @@ export default function ExpenditurePage() {
             </div>
           </div>
           <div className="table-wrap">
-            <table className="table asset-data-table exp2-table">
+            <table className="table exp2-table">
               <thead>
                 <tr>
                   <th>Purchased date</th>
@@ -979,7 +979,7 @@ export default function ExpenditurePage() {
             </div>
           </div>
           <div className="table-wrap">
-            <table className="table asset-data-table exp2-table">
+            <table className="table exp2-table">
               <thead>
                 <tr>
                   <th>Date</th>

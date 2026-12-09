@@ -3042,12 +3042,43 @@ html[data-theme='dark'] .tab-btn.active {
 .exp2-table {
   width: 100%;
   table-layout: auto;
+  height: auto !important;
+}
+
+.exp2-table thead th,
+.exp2-table tbody td {
+  /* Never inherit inventory max-width:0 — that stacks cell text into huge rows */
+  max-width: none !important;
+  height: auto !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exp2-table tbody tr {
+  height: auto !important;
 }
 
 .exp2-table th,
 .exp2-table td {
-  padding: 1rem 1.15rem;
+  padding: 0.7rem 0.9rem;
   vertical-align: middle;
+}
+
+.exp2-table .exp2-item,
+.exp2-table .exp2-item-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.exp2-table .exp2-item-text strong,
+.exp2-table .exp2-item-text span {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .exp2-table th {
