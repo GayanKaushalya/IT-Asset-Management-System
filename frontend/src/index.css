@@ -3041,7 +3041,8 @@ html[data-theme='dark'] .tab-btn.active {
 
 .exp2-table {
   width: 100%;
-  table-layout: auto;
+  max-width: 100%;
+  table-layout: fixed;
   height: auto !important;
 }
 
@@ -3065,17 +3066,32 @@ html[data-theme='dark'] .tab-btn.active {
   vertical-align: middle;
 }
 
-.exp2-table .exp2-item,
+.exp2-table th:nth-child(1),
+.exp2-table td:nth-child(1) { width: 8.5rem; }
+.exp2-table th:nth-child(2),
+.exp2-table td:nth-child(2) { width: 28%; }
+.exp2-table th:nth-child(3),
+.exp2-table td:nth-child(3) { width: 22%; }
+.exp2-table th:nth-child(4),
+.exp2-table td:nth-child(4) { width: 5.5rem; }
+.exp2-table th:nth-child(5),
+.exp2-table td:nth-child(5) { width: 16%; }
+.exp2-table th:nth-child(6),
+.exp2-table td:nth-child(6) { width: 8.5rem; }
+
+.exp2-table .exp2-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .exp2-table .exp2-item-text {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .exp2-table .exp2-item-text strong,
 .exp2-table .exp2-item-text span {
   display: block;
-  max-width: 18rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
