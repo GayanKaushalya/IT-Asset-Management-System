@@ -5,6 +5,7 @@ import { canAccessCctvCredentials } from '../../auth/permissions';
 import { api } from '../../services/client';
 import type { MetaCompany, MetaLocation } from '../../services/metaCache';
 import type { EntityConfig, FieldDef } from './cctvEntities';
+import CctvQrModal from './CctvQrModal';
 import { EQUIPMENT_ENDPOINT, str, unwrapObject, type CctvRow, type EquipmentType } from './cctvUtils';
 import { useCctvList } from './useCctv';
 
@@ -101,6 +102,7 @@ export default function CctvEntityModal({
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [qrOpen, setQrOpen] = useState(false);
   const { user } = useAuth();
   const canCreds = canAccessCctvCredentials(user);
   const isRecorder = config.id === 'recorders';
@@ -127,10 +129,14 @@ export default function CctvEntityModal({
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setQrOpen(false);
+      return;
+    }
     setValues(initialValues(config, row, defaultCompanyId));
     setError('');
     setBusy(false);
+    setQrOpen(false);
     setCredPassword('');
     setCredVerification('');
     setCredUsername(row ? str(row.username) : '');
@@ -389,6 +395,10 @@ export default function CctvEntityModal({
 
   // If the recorder row was saved but credentials failed, closing should still refresh the list.
   function handleClose() {
+    if (qrOpen) {
+      setQrOpen(false);
+      return;
+    }
     if (savedRecorderId != null) onSaved();
     else onClose();
   }
@@ -511,105 +521,115 @@ export default function CctvEntityModal({
   }
 
   return (
-    <Modal
-      open={open}
-      title={title}
-      eyebrow={eyebrow}
-      wide
-      onClose={handleClose}
-      footer={
-        readOnly ? (
-          <>
-            <button type="button" className="btn btn-soft" onClick={onClose}>
-              Close
-            </button>
-            {canManage ? (
-              <button type="button" className="btn btn-primary" onClick={onEdit}>
-                Edit
+    <>
+      <Modal
+        open={open}
+        title={title}
+        eyebrow={eyebrow}
+        wide
+        onClose={handleClose}
+        footer={
+          readOnly ? (
+            <>
+              <button type="button" className="btn btn-soft" onClick={onClose}>
+                Close
               </button>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn btn-soft" disabled={busy} onClick={handleClose}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>
-              {busy ? 'Saving…' : mode === 'create' ? 'Create' : 'Save changes'}
-            </button>
-          </>
-        )
-      }
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!readOnly) void save();
-        }}
+              {isRecorder && row?.id != null ? (
+                <button type="button" className="btn btn-soft" onClick={() => setQrOpen(true)}>
+                  QR code
+                </button>
+              ) : null}
+              {canManage ? (
+                <button type="button" className="btn btn-primary" onClick={onEdit}>
+                  Edit
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-soft" disabled={busy} onClick={handleClose}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>
+                {busy ? 'Saving…' : mode === 'create' ? 'Create' : 'Save changes'}
+              </button>
+            </>
+          )
+        }
       >
-        {error ? <p className="error-text">{error}</p> : null}
-        <div className="asset-form-grid cctv-form-grid">
-          {config.fields.map((f) => (
-            <label key={f.key} className={`field${f.full ? ' span-2' : ''}`} htmlFor={`cctv-f-${f.key}`}>
-              <span>
-                {f.label}
-                {f.required && !readOnly ? ' *' : ''}
-              </span>
-              {renderControl(f)}
-            </label>
-          ))}
-        </div>
-        {isRecorder ? renderDeviceAccess() : null}
-      </form>
-      <style>{`
-        .cctv-readonly-wrap {
-          white-space: normal;
-          overflow-wrap: anywhere;
-          word-break: break-all;
-          height: auto;
-          min-height: 2.1rem;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 0.85rem;
-          background: var(--neutral-soft);
-        }
-        .cctv-access {
-          margin-top: 1rem;
-          padding-top: 0.85rem;
-          border-top: 1px solid var(--border);
-        }
-        .cctv-access-title {
-          margin: 0 0 0.6rem;
-          font-size: 0.78rem;
-          font-weight: 700;
-          letter-spacing: 0.06em;
-          text-transform: uppercase;
-          color: var(--muted);
-        }
-        .cctv-access-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-          gap: 0.65rem 1rem;
-          margin: 0;
-        }
-        .cctv-access-grid dt { font-size: 0.74rem; color: var(--muted); font-weight: 600; margin-bottom: 0.15rem; }
-        .cctv-access-grid dd { margin: 0; overflow-wrap: anywhere; word-break: break-all; }
-        .cctv-secret {
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          background: var(--neutral-soft);
-          border-radius: 6px;
-          padding: 0.12rem 0.4rem;
-        }
-        .cctv-access-actions { display: flex; align-items: center; gap: 0.65rem; margin-top: 0.7rem; }
-        .cctv-access-note { margin: 0.5rem 0 0; font-size: 0.76rem; color: var(--muted); }
-        .cctv-access-actions .cctv-access-note { margin: 0; }
-        .cctv-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .cctv-form-grid > .field.span-2 { grid-column: span 2; }
-        .cctv-form-grid textarea.input { resize: vertical; min-height: 4.2rem; }
-        @media (max-width: 640px) {
-          .cctv-form-grid { grid-template-columns: 1fr; }
-          .cctv-form-grid > .field.span-2 { grid-column: auto; }
-        }
-      `}</style>
-    </Modal>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!readOnly) void save();
+          }}
+        >
+          {error ? <p className="error-text">{error}</p> : null}
+          <div className="asset-form-grid cctv-form-grid">
+            {config.fields.map((f) => (
+              <label key={f.key} className={`field${f.full ? ' span-2' : ''}`} htmlFor={`cctv-f-${f.key}`}>
+                <span>
+                  {f.label}
+                  {f.required && !readOnly ? ' *' : ''}
+                </span>
+                {renderControl(f)}
+              </label>
+            ))}
+          </div>
+          {isRecorder ? renderDeviceAccess() : null}
+        </form>
+        <style>{`
+          .cctv-readonly-wrap {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-all;
+            height: auto;
+            min-height: 2.1rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.85rem;
+            background: var(--neutral-soft);
+          }
+          .cctv-access {
+            margin-top: 1rem;
+            padding-top: 0.85rem;
+            border-top: 1px solid var(--border);
+          }
+          .cctv-access-title {
+            margin: 0 0 0.6rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+          }
+          .cctv-access-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+            gap: 0.65rem 1rem;
+            margin: 0;
+          }
+          .cctv-access-grid dt { font-size: 0.74rem; color: var(--muted); font-weight: 600; margin-bottom: 0.15rem; }
+          .cctv-access-grid dd { margin: 0; overflow-wrap: anywhere; word-break: break-all; }
+          .cctv-secret {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            background: var(--neutral-soft);
+            border-radius: 6px;
+            padding: 0.12rem 0.4rem;
+          }
+          .cctv-access-actions { display: flex; align-items: center; gap: 0.65rem; margin-top: 0.7rem; }
+          .cctv-access-note { margin: 0.5rem 0 0; font-size: 0.76rem; color: var(--muted); }
+          .cctv-access-actions .cctv-access-note { margin: 0; }
+          .cctv-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .cctv-form-grid > .field.span-2 { grid-column: span 2; }
+          .cctv-form-grid textarea.input { resize: vertical; min-height: 4.2rem; }
+          @media (max-width: 640px) {
+            .cctv-form-grid { grid-template-columns: 1fr; }
+            .cctv-form-grid > .field.span-2 { grid-column: auto; }
+          }
+        `}</style>
+      </Modal>
+      {isRecorder ? (
+        <CctvQrModal open={qrOpen} type="recorder" row={row} onClose={() => setQrOpen(false)} />
+      ) : null}
+    </>
   );
 }

@@ -26,6 +26,8 @@ type Props = {
   initialStatus?: string;
   initialType?: string;
   initialLocationId?: string;
+  /** Clicking a data row opens the view details modal. */
+  rowClickOpensView?: boolean;
 };
 
 const PAGE_SIZE_KEY = 'itams.cctv.pageSize';
@@ -47,7 +49,18 @@ function haystack(r: CctvRow): string {
 }
 
 const CctvInventoryTab = forwardRef<CctvInventoryTabHandle, Props>(function CctvInventoryTab(
-  { config, scope, companies, locations, canManage, hideInlineAdd = false, initialStatus = '', initialType = '', initialLocationId = '' },
+  {
+    config,
+    scope,
+    companies,
+    locations,
+    canManage,
+    hideInlineAdd = false,
+    initialStatus = '',
+    initialType = '',
+    initialLocationId = '',
+    rowClickOpensView = false,
+  },
   ref,
 ) {
   const [q, setQ] = useState('');
@@ -264,11 +277,15 @@ const CctvInventoryTab = forwardRef<CctvInventoryTabHandle, Props>(function Cctv
               {pageRows.map((r, i) => {
                 const decom = config.equipmentType ? isDecommissioned(r) : false;
                 return (
-                  <tr key={String(r.id ?? i)} className={decom ? 'cctv-row-muted' : undefined}>
+                  <tr
+                    key={String(r.id ?? i)}
+                    className={`${decom ? 'cctv-row-muted' : ''}${rowClickOpensView ? ' cctv-row-click' : ''}`.trim()}
+                    onClick={rowClickOpensView ? () => setModal({ mode: 'view', row: r }) : undefined}
+                  >
                     {config.columns.map((c) => (
                       <td key={c.key}>{c.render ? c.render(r) : str(r[c.key]) || '—'}</td>
                     ))}
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <div className="cctv-actions">
                         <button
                           type="button"

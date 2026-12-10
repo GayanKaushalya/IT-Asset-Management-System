@@ -13,6 +13,8 @@ import { getOrgMeta, type MetaCompany, type MetaDepartment, type MetaLocation } 
 import { formatLkr } from './expenditureTypes';
 import { DATE_INPUT_MIN as DATE_MIN } from '../lib/dateInput';
 
+const EXP_FILTERS_KEY = 'itams.exp.filters';
+
 type ManualExpense = {
   id: number;
   reference_no?: string;
@@ -122,6 +124,36 @@ type SpendSummary = {
 };
 
 type AssetCategoryFilter = 'all' | 'laptop' | 'mobile_phone' | 'pc' | 'other' | 'manual';
+
+type ExpFiltersSnapshot = {
+  fromDate: string;
+  toDate: string;
+  company: string;
+  locationId: string;
+  departmentId: string;
+  category: AssetCategoryFilter;
+  q: string;
+  page: number;
+  pageSize: PageSize;
+};
+
+function readExpFilters(): Partial<ExpFiltersSnapshot> | null {
+  try {
+    const raw = sessionStorage.getItem(EXP_FILTERS_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as Partial<ExpFiltersSnapshot>;
+  } catch {
+    return null;
+  }
+}
+
+function writeExpFilters(snap: ExpFiltersSnapshot): void {
+  try {
+    sessionStorage.setItem(EXP_FILTERS_KEY, JSON.stringify(snap));
+  } catch {
+    /* ignore */
+  }
+}
 
 const CATEGORY_CARDS: {
   key: AssetCategoryFilter;
@@ -301,11 +333,12 @@ export default function ExpenditurePage() {
   const [locations, setLocations] = useState<MetaLocation[]>([]);
   const [departments, setDepartments] = useState<MetaDepartment[]>([]);
 
-  const [fromDate, setFromDate] = useState(monthStartIso);
-  const [toDate, setToDate] = useState(todayIso);
-  const [company, setCompany] = useState('ALL');
-  const [locationId, setLocationId] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
+  const savedFilters = useMemo(() => readExpFilters(), []);
+  const [fromDate, setFromDate] = useState(() => savedFilters?.fromDate || monthStartIso());
+  const [toDate, setToDate] = useState(() => savedFilters?.toDate || todayIso());
+  const [company, setCompany] = useState(() => savedFilters?.company || 'ALL');
+  const [locationId, setLocationId] = useState(() => savedFilters?.locationId || '');
+  const [departmentId, setDepartmentId] = useState(() => savedFilters?.departmentId || '');
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [savingExpense, setSavingExpense] = useState(false);
   const [expenseForm, setExpenseForm] = useState(emptyExpenseForm);
@@ -318,8 +351,13 @@ export default function ExpenditurePage() {
     if (!expenseForm.company_id) return departments;
     return departments.filter((d) => Number(d.company_id) === Number(expenseForm.company_id));
   }, [departments, expenseForm.company_id]);
-  const [category, setCategory] = useState<AssetCategoryFilter>('all');
-  const [q, setQ] = useState('');
+  const [category, setCategory] = useState<AssetCategoryFilter>(() => {
+    const c = savedFilters?.category;
+    return c === 'laptop' || c === 'mobile_phone' || c === 'pc' || c === 'other' || c === 'manual' || c === 'all'
+      ? c
+      : 'all';
+  });
+  const [q, setQ] = useState(() => savedFilters?.q || '');
 
   const [rows, setRows] = useState<SpendRow[]>([]);
   const [summary, setSummary] = useState<SpendSummary | null>(null);
@@ -327,8 +365,10 @@ export default function ExpenditurePage() {
   const [companyCards, setCompanyCards] = useState<SpendSummary['by_company']>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<PageSize>(() => readStoredPageSize());
+  const [page, setPage] = useState(() => Math.max(1, Number(savedFilters?.page) || 1));
+  const [pageSize, setPageSize] = useState<PageSize>(() =>
+    normalizePageSize(savedFilters?.pageSize != null ? String(savedFilters.pageSize) : null, readStoredPageSize()),
+  );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<AssetCategoryFilter, number> = {
@@ -613,6 +653,21 @@ export default function ExpenditurePage() {
     setPage(1);
   }, [category]);
 
+  // Keep filters warm so returning from an asset detail restores the same period/list.
+  useEffect(() => {
+    writeExpFilters({
+      fromDate,
+      toDate,
+      company,
+      locationId,
+      departmentId,
+      category,
+      q,
+      page,
+      pageSize,
+    });
+  }, [fromDate, toDate, company, locationId, departmentId, category, q, page, pageSize]);
+
   const listRows = category === 'manual' ? [] : filteredRows;
   const totalPages = Math.max(1, Math.ceil(listRows.length / pageSize) || 1);
   const safePage = Math.min(Math.max(1, page), totalPages);
@@ -650,6 +705,18 @@ export default function ExpenditurePage() {
   }
 
   function openAssetView(r: SpendRow) {
+    // Keep date range / filters when Assets closes and returns here.
+    writeExpFilters({
+      fromDate,
+      toDate,
+      company,
+      locationId,
+      departmentId,
+      category,
+      q,
+      page,
+      pageSize,
+    });
     const path = assetPathForCategory(r.asset_category);
     const params = new URLSearchParams();
     params.set('view', String(r.asset_id));
