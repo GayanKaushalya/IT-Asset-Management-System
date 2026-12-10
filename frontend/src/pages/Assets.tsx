@@ -6431,7 +6431,7 @@ function CompanyTransferModal({
   );
 }
 
-export function AssetViewModal({
+function AssetViewModal({
   asset,
   statusHistory,
   viewingCompanyTab,

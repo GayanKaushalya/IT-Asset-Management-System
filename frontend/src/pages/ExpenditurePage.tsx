@@ -10,19 +10,8 @@ import PaginationBar from '../components/ui/PaginationBar';
 import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
 import { api } from '../services/client';
 import { getOrgMeta, type MetaCompany, type MetaDepartment, type MetaLocation } from '../services/metaCache';
-import { AssetViewModal } from './Assets';
 import { formatLkr } from './expenditureTypes';
 import { DATE_INPUT_MIN as DATE_MIN } from '../lib/dateInput';
-
-type AssetDetail = Record<string, unknown>;
-type StatusHistoryRow = {
-  id: number;
-  from_status?: string;
-  to_status?: string;
-  note?: string;
-  created_at?: string;
-  changed_by_name?: string;
-};
 
 const EXP_FILTERS_KEY = 'itams.exp.filters';
 
@@ -335,13 +324,6 @@ function assetPathForCategory(category: string): string {
   return '/assets/laptop';
 }
 
-function apiCategoryForSpend(category: string): string {
-  if (category === 'mobile_phone' || category === 'laptop' || category === 'pc' || category === 'other') {
-    return category;
-  }
-  return 'laptop';
-}
-
 export default function ExpenditurePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -387,13 +369,6 @@ export default function ExpenditurePage() {
   const [pageSize, setPageSize] = useState<PageSize>(() =>
     normalizePageSize(savedFilters?.pageSize != null ? String(savedFilters.pageSize) : null, readStoredPageSize()),
   );
-
-  const [viewAsset, setViewAsset] = useState<AssetDetail | null>(null);
-  const [viewHistory, setViewHistory] = useState<StatusHistoryRow[]>([]);
-  const [viewCompanyTab, setViewCompanyTab] = useState<string | undefined>(undefined);
-  const [viewLoading, setViewLoading] = useState(false);
-  const [viewError, setViewError] = useState('');
-  const viewTargetRef = useRef<{ id: number; category: string; company?: string | null } | null>(null);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<AssetCategoryFilter, number> = {
@@ -729,10 +704,8 @@ export default function ExpenditurePage() {
     }
   }
 
-  function goToAssetPage(asset: AssetDetail, companyCode?: string | null) {
-    const cat = apiCategoryForSpend(String(asset.category ?? 'laptop'));
-    const id = Number(asset.id);
-    if (!Number.isFinite(id) || id < 1) return;
+  function openAssetView(r: SpendRow) {
+    // Keep date range / filters when Assets closes and returns here.
     writeExpFilters({
       fromDate,
       toDate,
@@ -744,52 +717,12 @@ export default function ExpenditurePage() {
       page,
       pageSize,
     });
+    const path = assetPathForCategory(r.asset_category);
     const params = new URLSearchParams();
-    params.set('view', String(id));
-    const code = String(companyCode || asset.company_code || '').trim();
-    if (code) params.set('company', code);
+    params.set('view', String(r.asset_id));
+    if (r.company_code) params.set('company', r.company_code);
     params.set('returnTo', '/expenditures');
-    setViewAsset(null);
-    setViewHistory([]);
-    navigate(`${assetPathForCategory(cat)}?${params.toString()}`);
-  }
-
-  async function openAssetView(r: SpendRow) {
-    const cat = apiCategoryForSpend(r.asset_category);
-    const id = Number(r.asset_id);
-    if (!Number.isFinite(id) || id < 1) return;
-    viewTargetRef.current = { id, category: cat, company: r.company_code };
-    setViewLoading(true);
-    setViewError('');
-    setViewAsset(null);
-    setViewHistory([]);
-    setViewCompanyTab(r.company_code ? String(r.company_code).toUpperCase() : undefined);
-    try {
-      const res = await api<{ data: AssetDetail }>(`/api/assets/${cat}/${id}`);
-      if (viewTargetRef.current?.id !== id) return;
-      setViewAsset(res.data);
-      try {
-        const hist = await api<{ data: StatusHistoryRow[] }>(`/api/assets/${cat}/${id}/status-history`);
-        if (viewTargetRef.current?.id !== id) return;
-        setViewHistory(hist.data ?? []);
-      } catch {
-        setViewHistory([]);
-      }
-    } catch (err) {
-      if (viewTargetRef.current?.id !== id) return;
-      setViewError(err instanceof Error ? err.message : 'Could not load asset details');
-      toast.error(err instanceof Error ? err.message : 'Could not load asset details');
-    } finally {
-      if (viewTargetRef.current?.id === id) setViewLoading(false);
-    }
-  }
-
-  function closeAssetView() {
-    viewTargetRef.current = null;
-    setViewAsset(null);
-    setViewHistory([]);
-    setViewError('');
-    setViewLoading(false);
+    navigate(`${path}?${params.toString()}`);
   }
 
   return (
@@ -1158,41 +1091,6 @@ export default function ExpenditurePage() {
             </table>
           </div>
         </section>
-      ) : null}
-
-      {viewLoading ? (
-        <Modal open title="Loading asset…" eyebrow="IT Expenditure" onClose={closeAssetView}>
-          <LoadingSkeleton rows={4} />
-        </Modal>
-      ) : null}
-
-      {!viewLoading && viewError && !viewAsset ? (
-        <Modal
-          open
-          title="Unable to open asset"
-          eyebrow="IT Expenditure"
-          onClose={closeAssetView}
-          footer={
-            <button type="button" className="btn btn-soft" onClick={closeAssetView}>
-              Close
-            </button>
-          }
-        >
-          <p className="error-text">{viewError}</p>
-        </Modal>
-      ) : null}
-
-      {viewAsset ? (
-        <AssetViewModal
-          asset={viewAsset}
-          statusHistory={viewHistory}
-          viewingCompanyTab={viewCompanyTab}
-          onClose={closeAssetView}
-          onEdit={() => goToAssetPage(viewAsset, viewCompanyTab)}
-          onAttachments={() => goToAssetPage(viewAsset, viewCompanyTab)}
-          onTransfer={() => goToAssetPage(viewAsset, viewCompanyTab)}
-          onCompanyTransfer={() => goToAssetPage(viewAsset, viewCompanyTab)}
-        />
       ) : null}
 
       <Modal
