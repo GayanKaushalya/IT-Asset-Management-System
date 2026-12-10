@@ -29,6 +29,7 @@ const PRESETS: Record<string, { label: string; tone: BadgeTone }> = {
   available: { label: 'Available', tone: 'available' },
   deployed: { label: 'Assigned', tone: 'assigned' },
   under_repair: { label: 'Under repair', tone: 'maintenance' },
+  on_loan: { label: 'On loan', tone: 'info' },
   disposed: { label: 'Disposed', tone: 'retired' },
   active: { label: 'Active', tone: 'active' },
   inactive: { label: 'Inactive', tone: 'inactive' },
@@ -131,6 +132,8 @@ export function assetStatusTone(status: string | null | undefined, _hasHolder = 
       return 'assigned';
     case 'under_repair':
       return 'maintenance';
+    case 'on_loan':
+      return 'info';
     case 'disposed':
       return 'retired';
     case 'lost':
@@ -148,6 +151,8 @@ export function assetStatusLabel(status: string | null | undefined, _hasHolder =
       return 'Assigned';
     case 'under_repair':
       return 'Under repair';
+    case 'on_loan':
+      return 'On loan';
     case 'disposed':
       return 'Disposed';
     case 'lost':

@@ -37,7 +37,6 @@ const groups: NavGroup[] = [
     title: 'Asset Management',
     items: [
       { to: '/assets/laptop', label: 'Laptops', icon: <IconLaptop /> },
-      { to: '/assets/on-loan', label: 'On Loan', icon: <IconOnLoan /> },
       { to: '/assets/mobile-phones', label: 'Mobile Phones', icon: <IconPhone /> },
       { to: '/assets/all', label: 'PC Inventory', icon: <IconPc /> },
       { to: '/assets/others', label: 'Other assets', icon: <IconOthers /> },
@@ -326,16 +325,6 @@ function IconLaptop() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="4" width="18" height="12" rx="2" />
       <path d="M2 20h20" />
-    </svg>
-  );
-}
-
-function IconOnLoan() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="5" width="18" height="11" rx="2" />
-      <path d="M2 19h20" />
-      <path d="M12 9v4M10 11h4" />
     </svg>
   );
 }

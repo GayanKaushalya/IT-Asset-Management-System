@@ -889,6 +889,13 @@ final class AssetController
                     (string) ($asset['asset_tag'] ?? '')
                 );
             }
+            // Keep legacy is_on_loan boolean aligned with On loan status (laptops)
+            if ($category === 'laptop' && $statusInBody && $newStatus !== '') {
+                $onLoan = $newStatus === 'on_loan' ? 'true' : 'false';
+                $this->pdo->prepare(
+                    'UPDATE laptops SET is_on_loan = :flag, updated_at = NOW() WHERE id = :id'
+                )->execute(['flag' => $onLoan, 'id' => $id]);
+            }
             // Setting Available in inventory → always re-queue on Handover Reports
             // (even if it was already available / previously removed from the list)
             if (
@@ -1076,7 +1083,7 @@ final class AssetController
     }
 
     /**
-     * Toggle temporary On Loan flag for a laptop without moving it off the Laptops tab.
+     * Legacy endpoint: set / clear On loan via status (On Loan tab removed).
      */
     public function setOnLoan(Request $request, array $user, array $params): void
     {
@@ -1103,15 +1110,35 @@ final class AssetController
             ? self::toBool($request->body['is_on_loan'])
             : self::toBool($request->input('is_on_loan', true));
 
+        $oldStatus = strtolower((string) ($asset['status'] ?? 'available'));
+        $newStatus = $flag ? 'on_loan' : ($oldStatus === 'on_loan' ? 'deployed' : $oldStatus);
+
         $this->pdo->prepare(
             'UPDATE laptops
-             SET is_on_loan = :flag, updated_by = :uid, updated_at = NOW()
+             SET is_on_loan = :flag,
+                 status = :status,
+                 updated_by = :uid,
+                 updated_at = NOW()
              WHERE id = :id'
         )->execute([
             'flag' => $flag ? 'true' : 'false',
+            'status' => $newStatus,
             'uid' => (int) ($user['id'] ?? 0) ?: null,
             'id' => $id,
         ]);
+
+        if ($oldStatus !== $newStatus) {
+            $this->recordStatusChange(
+                'laptop',
+                $id,
+                (int) $asset['company_id'],
+                $oldStatus,
+                $newStatus,
+                $flag ? 'Marked on loan' : 'Cleared on loan',
+                $user,
+                (string) ($asset['asset_tag'] ?? '')
+            );
+        }
 
         $row = $this->findDetailed('laptop', $id) ?? $this->find('laptop', $id);
         if (is_array($row)) {
@@ -1121,8 +1148,8 @@ final class AssetController
         Response::json([
             'data' => $row,
             'message' => $flag
-                ? 'Laptop added to On Loan (still listed under Laptops)'
-                : 'Laptop removed from On Loan',
+                ? 'Laptop status set to On loan'
+                : 'Laptop removed from On loan status',
         ]);
     }
 
