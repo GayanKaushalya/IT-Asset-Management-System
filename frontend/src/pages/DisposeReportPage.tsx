@@ -466,44 +466,54 @@ export default function DisposeReportPage() {
                 {rows.map((r) => {
                   const oldLine = specsLine(r.old_specs ?? undefined);
                   const detail = reasonDetail(r);
+                  const typeLabel = reasonTypeLabel(r.dispose_reason, r.is_replacement);
+                  const brandModel = [r.brand, r.model]
+                    .map((x) => String(x ?? '').trim())
+                    .filter(Boolean)
+                    .join(' · ');
                   return (
                     <tr key={r.id}>
-                      <td>{dash(r.disposed_on)}</td>
                       <td>
-                        <strong>{dash(r.asset_tag)}</strong>
+                        <span className="cell-oneline">{dash(r.disposed_on)}</span>
                       </td>
-                      <td>{catLabel(r.asset_category)}</td>
-                      <td>{dash(r.company_code || r.company_name)}</td>
                       <td>
-                        <div>{dash(r.brand)}</div>
-                        <div style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>{dash(r.model)}</div>
+                        <strong className="cell-oneline" title={r.asset_tag || undefined}>
+                          {dash(r.asset_tag)}
+                        </strong>
                       </td>
-                      <td>{dash(r.serial_number)}</td>
+                      <td>
+                        <span className="cell-oneline">{catLabel(r.asset_category)}</span>
+                      </td>
+                      <td>
+                        <span className="cell-oneline">{dash(r.company_code || r.company_name)}</span>
+                      </td>
+                      <td>
+                        <span className="cell-oneline" title={brandModel || undefined}>
+                          {brandModel || '—'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="cell-oneline" title={r.serial_number || undefined}>
+                          {dash(r.serial_number)}
+                        </span>
+                      </td>
                       <td>
                         <span className="cell-oneline" title={r.previous_holder || undefined}>
                           {dash(r.previous_holder)}
                         </span>
                       </td>
                       <td>
-                        <div className="dispose-reason-cell">
+                        <div className="dispose-reason-cell" title={detail || typeLabel}>
                           <span className={`dispose-pill${r.is_replacement ? ' is-replace' : ''}`}>
-                            {reasonTypeLabel(r.dispose_reason, r.is_replacement)}
+                            {typeLabel}
                           </span>
-                          {detail ? (
-                            <div className="dispose-reason-text" title={detail}>
-                              {detail}
-                            </div>
-                          ) : null}
+                          {detail ? <span className="dispose-reason-text">{detail}</span> : null}
                         </div>
                       </td>
                       <td>
-                        {oldLine ? (
-                          <div className="dispose-replace-note" title={oldLine}>
-                            {oldLine}
-                          </div>
-                        ) : (
-                          '—'
-                        )}
+                        <span className="cell-oneline" title={oldLine || undefined}>
+                          {oldLine || '—'}
+                        </span>
                       </td>
                       <td className="col-actions">
                         <ActionsMenu
@@ -747,10 +757,12 @@ export default function DisposeReportPage() {
       <style>{`
         .dispose-pill {
           display: inline-flex;
-          padding: 0.15rem 0.5rem;
+          flex: 0 0 auto;
+          padding: 0.12rem 0.45rem;
           border-radius: 999px;
-          font-size: 0.72rem;
+          font-size: 0.7rem;
           font-weight: 650;
+          line-height: 1.2;
           background: var(--neutral-soft);
           color: var(--muted);
           white-space: nowrap;
@@ -761,23 +773,17 @@ export default function DisposeReportPage() {
         }
         .dispose-reason-cell {
           display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-          max-width: 14rem;
+          align-items: center;
+          gap: 0.4rem;
+          min-width: 0;
+          max-width: 100%;
+          height: 1.5rem;
         }
         .dispose-reason-text {
-          font-size: 0.8rem;
-          line-height: 1.35;
-          overflow: hidden;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          white-space: normal;
-        }
-        .dispose-replace-note {
+          flex: 1 1 auto;
+          min-width: 0;
           font-size: 0.78rem;
-          color: var(--text-secondary);
-          max-width: 16rem;
+          line-height: 1.2;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -792,12 +798,20 @@ export default function DisposeReportPage() {
           letter-spacing: 0.04em;
         }
         .company-tabs-row { align-items: center; }
-        .page--fill .asset-data-table td,
-        .page--fill .asset-data-table th {
-          white-space: nowrap;
+        .page--fill .asset-data-table tbody tr {
+          height: 3rem;
         }
-        .page--fill .asset-data-table .dispose-reason-text {
-          white-space: normal;
+        .page--fill .asset-data-table tbody td {
+          height: 3rem;
+          max-height: 3rem;
+          padding-top: 0.35rem;
+          padding-bottom: 0.35rem;
+          vertical-align: middle;
+          white-space: nowrap;
+          overflow: hidden;
+        }
+        .page--fill .asset-data-table thead th {
+          white-space: nowrap;
         }
         .page--fill .asset-data-table thead th.col-actions,
         .page--fill .asset-data-table tbody td.col-actions {
