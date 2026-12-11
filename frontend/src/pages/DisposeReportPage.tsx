@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ActionsMenu from '../components/ActionsMenu';
 import PageHeader, { LiveRepositoryBadge } from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
@@ -118,15 +119,19 @@ function reasonTypeLabel(r: string | null | undefined, isReplacement?: boolean):
   return r ? r.replace(/_/g, ' ') : 'Disposed';
 }
 
-/** Prefer free-text why (notes / replace reason); fall back to type label. */
-function reasonDisplay(row: {
+/** Prefer free-text why (notes / replace reason); omit when it only repeats the type label. */
+function reasonDetail(row: {
   dispose_reason?: string | null;
   dispose_notes?: string | null;
   is_replacement?: boolean;
 }): string {
   const notes = String(row.dispose_notes ?? '').trim();
-  if (notes) return notes;
-  return reasonTypeLabel(row.dispose_reason, row.is_replacement);
+  if (!notes) return '';
+  const type = reasonTypeLabel(row.dispose_reason, row.is_replacement).toLowerCase();
+  if (notes.toLowerCase() === type || notes.toLowerCase() === String(row.dispose_reason ?? '').toLowerCase()) {
+    return '';
+  }
+  return notes;
 }
 
 function assetPath(category: string): string {
@@ -460,7 +465,7 @@ export default function DisposeReportPage() {
               <tbody>
                 {rows.map((r) => {
                   const oldLine = specsLine(r.old_specs ?? undefined);
-                  const why = reasonDisplay(r);
+                  const detail = reasonDetail(r);
                   return (
                     <tr key={r.id}>
                       <td>{dash(r.disposed_on)}</td>
@@ -474,15 +479,21 @@ export default function DisposeReportPage() {
                         <div style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>{dash(r.model)}</div>
                       </td>
                       <td>{dash(r.serial_number)}</td>
-                      <td>{dash(r.previous_holder)}</td>
+                      <td>
+                        <span className="cell-oneline" title={r.previous_holder || undefined}>
+                          {dash(r.previous_holder)}
+                        </span>
+                      </td>
                       <td>
                         <div className="dispose-reason-cell">
                           <span className={`dispose-pill${r.is_replacement ? ' is-replace' : ''}`}>
                             {reasonTypeLabel(r.dispose_reason, r.is_replacement)}
                           </span>
-                          <div className="dispose-reason-text" title={why}>
-                            {why}
-                          </div>
+                          {detail ? (
+                            <div className="dispose-reason-text" title={detail}>
+                              {detail}
+                            </div>
+                          ) : null}
                         </div>
                       </td>
                       <td>
@@ -494,31 +505,19 @@ export default function DisposeReportPage() {
                           '—'
                         )}
                       </td>
-                      <td>
-                        <div className="dispose-actions">
-                          {r.asset_id ? (
-                            <button type="button" className="btn btn-soft dispose-btn" onClick={() => openAsset(r)}>
-                              Open
-                            </button>
-                          ) : null}
-                          {canEdit ? (
-                            <>
-                              <button type="button" className="btn btn-soft dispose-btn" onClick={() => openEdit(r)}>
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger dispose-btn"
-                                onClick={() => {
-                                  setRestoreOnDelete(false);
-                                  setConfirmDelete(r);
-                                }}
-                              >
-                                Delete
-                              </button>
-                            </>
-                          ) : null}
-                        </div>
+                      <td className="col-actions">
+                        <ActionsMenu
+                          viewLabel="Open"
+                          onView={() => openAsset(r)}
+                          viewDisabled={!r.asset_id}
+                          onUpdate={() => openEdit(r)}
+                          updateDisabled={!canEdit}
+                          onDelete={() => {
+                            setRestoreOnDelete(false);
+                            setConfirmDelete(r);
+                          }}
+                          deleteDisabled={!canEdit}
+                        />
                       </td>
                     </tr>
                   );
@@ -746,8 +745,6 @@ export default function DisposeReportPage() {
       </Modal>
 
       <style>{`
-        .dispose-actions { display: flex; gap: 0.35rem; flex-wrap: nowrap; justify-content: flex-end; }
-        .dispose-btn { padding: 0.2rem 0.55rem; font-size: 0.76rem; white-space: nowrap; }
         .dispose-pill {
           display: inline-flex;
           padding: 0.15rem 0.5rem;
@@ -756,6 +753,7 @@ export default function DisposeReportPage() {
           font-weight: 650;
           background: var(--neutral-soft);
           color: var(--muted);
+          white-space: nowrap;
         }
         .dispose-pill.is-replace {
           background: var(--warning-soft);
@@ -765,21 +763,21 @@ export default function DisposeReportPage() {
           display: flex;
           flex-direction: column;
           gap: 0.25rem;
-          max-width: 16rem;
+          max-width: 14rem;
         }
         .dispose-reason-text {
           font-size: 0.8rem;
           line-height: 1.35;
           overflow: hidden;
           display: -webkit-box;
-          -webkit-line-clamp: 3;
+          -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;
           white-space: normal;
         }
         .dispose-replace-note {
           font-size: 0.78rem;
           color: var(--text-secondary);
-          max-width: 18rem;
+          max-width: 16rem;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -794,6 +792,22 @@ export default function DisposeReportPage() {
           letter-spacing: 0.04em;
         }
         .company-tabs-row { align-items: center; }
+        .page--fill .asset-data-table td,
+        .page--fill .asset-data-table th {
+          white-space: nowrap;
+        }
+        .page--fill .asset-data-table .dispose-reason-text {
+          white-space: normal;
+        }
+        .page--fill .asset-data-table thead th.col-actions,
+        .page--fill .asset-data-table tbody td.col-actions {
+          width: 9rem;
+          min-width: 9rem;
+          max-width: 9rem !important;
+          white-space: nowrap;
+          overflow: visible !important;
+          text-align: right;
+        }
       `}</style>
     </main>
   );
