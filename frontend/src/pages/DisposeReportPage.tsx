@@ -109,13 +109,24 @@ function catLabel(c: string): string {
   return c.replace(/_/g, ' ');
 }
 
-function reasonLabel(r: string | null | undefined, isReplacement?: boolean): string {
+function reasonTypeLabel(r: string | null | undefined, isReplacement?: boolean): string {
   if (isReplacement || r === 'hardware_replaced') return 'PC replaced';
   if (r === 'replaced') return 'Replaced';
   if (r === 'scrap') return 'Scrap';
   if (r === 'upgrade') return 'Upgrade';
   if (r === 'disposed') return 'Disposed';
   return r ? r.replace(/_/g, ' ') : 'Disposed';
+}
+
+/** Prefer free-text why (notes / replace reason); fall back to type label. */
+function reasonDisplay(row: {
+  dispose_reason?: string | null;
+  dispose_notes?: string | null;
+  is_replacement?: boolean;
+}): string {
+  const notes = String(row.dispose_notes ?? '').trim();
+  if (notes) return notes;
+  return reasonTypeLabel(row.dispose_reason, row.is_replacement);
 }
 
 function assetPath(category: string): string {
@@ -323,7 +334,7 @@ export default function DisposeReportPage() {
         eyebrow="Reports"
         title="Dispose Asset Report"
         badge={<LiveRepositoryBadge />}
-        subtitle="Disposed assets and PC hardware replacements (old specs → higher specs)"
+        subtitle="Disposed assets and PC hardware replacements (reason + old specs)"
         actions={
           canEdit ? (
             <button type="button" className="btn btn-primary" onClick={openCreate}>
@@ -442,14 +453,14 @@ export default function DisposeReportPage() {
                   <th>S/N</th>
                   <th>Previous holder</th>
                   <th>Reason</th>
-                  <th>Notes / replacement</th>
+                  <th>Old specs</th>
                   <th className="col-actions" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const oldLine = specsLine(r.old_specs ?? undefined);
-                  const newLine = specsLine(r.new_specs ?? undefined);
+                  const why = reasonDisplay(r);
                   return (
                     <tr key={r.id}>
                       <td>{dash(r.disposed_on)}</td>
@@ -465,19 +476,22 @@ export default function DisposeReportPage() {
                       <td>{dash(r.serial_number)}</td>
                       <td>{dash(r.previous_holder)}</td>
                       <td>
-                        <span className={`dispose-pill${r.is_replacement ? ' is-replace' : ''}`}>
-                          {reasonLabel(r.dispose_reason, r.is_replacement)}
-                        </span>
+                        <div className="dispose-reason-cell">
+                          <span className={`dispose-pill${r.is_replacement ? ' is-replace' : ''}`}>
+                            {reasonTypeLabel(r.dispose_reason, r.is_replacement)}
+                          </span>
+                          <div className="dispose-reason-text" title={why}>
+                            {why}
+                          </div>
+                        </div>
                       </td>
                       <td>
-                        {r.is_replacement ? (
-                          <div className="dispose-replace-note">
-                            {oldLine ? <div title={oldLine}>Was: {oldLine}</div> : null}
-                            {newLine ? <div title={newLine}>Now: {newLine}</div> : null}
-                            {!oldLine && !newLine ? dash(r.dispose_notes) : null}
+                        {oldLine ? (
+                          <div className="dispose-replace-note" title={oldLine}>
+                            {oldLine}
                           </div>
                         ) : (
-                          dash(r.dispose_notes)
+                          '—'
                         )}
                       </td>
                       <td>
@@ -533,7 +547,6 @@ export default function DisposeReportPage() {
               <select
                 className="select"
                 value={form.asset_category}
-                disabled={modal === 'edit'}
                 onChange={(e) => setForm((f) => ({ ...f, asset_category: e.target.value }))}
               >
                 {CATEGORIES.filter((c) => c.id).map((c) => (
@@ -623,7 +636,7 @@ export default function DisposeReportPage() {
               />
             </label>
             <label>
-              <span>Reason</span>
+              <span>Reason type</span>
               <select
                 className="select"
                 value={form.dispose_reason}
@@ -660,10 +673,12 @@ export default function DisposeReportPage() {
               />
             </label>
             <label style={{ gridColumn: '1 / -1' }}>
-              <span>Notes</span>
+              <span>Reason details (why disposed / replaced)</span>
               <textarea
                 className="textarea"
                 rows={3}
+                required
+                placeholder="e.g. Hardware upgrade — higher RAM/SSD, end of life, damaged beyond repair…"
                 value={form.dispose_notes}
                 onChange={(e) => setForm((f) => ({ ...f, dispose_notes: e.target.value }))}
               />
@@ -746,12 +761,25 @@ export default function DisposeReportPage() {
           background: var(--warning-soft);
           color: var(--warning);
         }
+        .dispose-reason-cell {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          max-width: 16rem;
+        }
+        .dispose-reason-text {
+          font-size: 0.8rem;
+          line-height: 1.35;
+          overflow: hidden;
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          white-space: normal;
+        }
         .dispose-replace-note {
           font-size: 0.78rem;
           color: var(--text-secondary);
           max-width: 18rem;
-        }
-        .dispose-replace-note div {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;

@@ -875,6 +875,16 @@ final class HandoverController
                 'asset_tag' => '—',
                 'condition' => $condition,
             ];
+            // Only when "Mouse given with this laptop" is ticked on the asset
+            if (self::isTruthy($asset['has_mouse'] ?? false)) {
+                $equipment[] = [
+                    'equipment_type' => 'Mouse',
+                    'make_model' => '—',
+                    'serial_imei' => '—',
+                    'asset_tag' => '—',
+                    'condition' => $condition,
+                ];
+            }
         }
 
         if ($assetType === 'pc') {

@@ -320,10 +320,17 @@ final class DisposeController
         $serial = array_key_exists('serial_number', $body) ? trim((string) $body['serial_number']) : (string) ($existing['serial_number'] ?? '');
         $holder = array_key_exists('previous_holder', $body) ? trim((string) $body['previous_holder']) : (string) ($existing['previous_holder'] ?? '');
         $tag = array_key_exists('asset_tag', $body) ? trim((string) $body['asset_tag']) : (string) ($existing['asset_tag'] ?? '');
+        $category = array_key_exists('asset_category', $body)
+            ? strtolower(trim((string) $body['asset_category']))
+            : (string) ($existing['asset_category'] ?? '');
+        if ($category === '' || ! isset(self::TABLES[$category])) {
+            $category = (string) ($existing['asset_category'] ?? 'pc');
+        }
 
         $uid = isset($user['id']) ? (int) $user['id'] : null;
         $stmt = $this->pdo->prepare(
             'UPDATE asset_disposals SET
+                asset_category = :asset_category,
                 asset_tag = :asset_tag,
                 brand = :brand,
                 model = :model,
@@ -340,6 +347,7 @@ final class DisposeController
              RETURNING *'
         );
         $stmt->execute([
+            'asset_category' => $category,
             'asset_tag' => $tag !== '' ? $tag : null,
             'brand' => $brand !== '' ? $brand : null,
             'model' => $model !== '' ? $model : null,
@@ -525,7 +533,8 @@ final class DisposeController
             'model' => trim((string) ($oldSpecs['model'] ?? '')) ?: null,
             'serial_number' => trim((string) ($oldSpecs['serial_number'] ?? '')) ?: null,
             'previous_holder' => $holder !== '' ? $holder : null,
-            'dispose_notes' => trim($reason . ($notes ? ' — ' . $notes : '')) ?: null,
+            // Free-text why (shown in Reason column); keep dispose_reason as hardware_replaced
+            'dispose_notes' => trim($reason . ($notes !== null && $notes !== '' ? ' — ' . $notes : '')) ?: null,
             'replaced_by_asset_tag' => trim((string) ($asset['asset_tag'] ?? '')) ?: null,
             'old_specs' => json_encode($oldSpecs, JSON_UNESCAPED_UNICODE),
             'new_specs' => json_encode($newSpecs, JSON_UNESCAPED_UNICODE),
