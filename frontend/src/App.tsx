@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import AppLayout from './components/AppLayout';
 import DateInputMinGuard from './components/DateInputMinGuard';
@@ -31,6 +31,13 @@ function Protected({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** /assets/pc → /assets/all while keeping ?view=&company=&returnTo= */
+function RedirectPcInventory() {
+  const [search] = useSearchParams();
+  const qs = search.toString();
+  return <Navigate to={qs ? `/assets/all?${qs}` : '/assets/all'} replace />;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -52,7 +59,7 @@ export default function App() {
             <Route path="organization/:section" element={<OrganizationPage />} />
 
             <Route path="assets" element={<Navigate to="/assets/all" replace />} />
-            <Route path="assets/pc" element={<Navigate to="/assets/all" replace />} />
+            <Route path="assets/pc" element={<RedirectPcInventory />} />
             <Route path="assets/cctv" element={<CctvPage />} />
             <Route path="assets/:category" element={<AssetsPage />} />
             <Route path="agreements" element={<AgreementsPage />} />

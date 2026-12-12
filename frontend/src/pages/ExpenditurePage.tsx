@@ -8,7 +8,7 @@ import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import PaginationBar from '../components/ui/PaginationBar';
 import TableSettingsMenu, { normalizePageSize, type PageSize } from '../components/ui/TableSettingsMenu';
-import { api } from '../services/client';
+import { api, downloadAuthenticated } from '../services/client';
 import { getOrgMeta, type MetaCompany, type MetaDepartment, type MetaLocation } from '../services/metaCache';
 import { formatLkr } from './expenditureTypes';
 import { DATE_INPUT_MIN as DATE_MIN } from '../lib/dateInput';
@@ -19,17 +19,33 @@ type ManualExpense = {
   id: number;
   reference_no?: string;
   expense_date?: string;
+  company_id?: number | null;
   company_code?: string;
   company_short?: string;
+  department_id?: number | null;
   department_name?: string;
+  supplier_name?: string | null;
   supplier_display?: string | null;
+  invoice_no?: string | null;
   total_lkr?: number;
   expense_category?: string | null;
   remarks?: string | null;
   items_short?: string | null;
   items_preview?: string | null;
   attachment_count?: number;
-  line_items?: { item_name?: string; line_total_lkr?: number }[];
+  line_items?: {
+    item_name?: string;
+    item_type?: string;
+    quantity?: number;
+    unit_price_lkr?: number;
+    line_total_lkr?: number;
+  }[];
+  attachments?: {
+    id: number;
+    original_name?: string;
+    file_name?: string;
+    doc_type?: string;
+  }[];
 };
 
 const EXPENSE_ATTACH_EXT = ['pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'webp'];
@@ -319,9 +335,20 @@ function IconCalc() {
 function assetPathForCategory(category: string): string {
   if (category === 'mobile_phone') return '/assets/mobile-phones';
   if (category === 'laptop') return '/assets/laptop';
-  if (category === 'pc') return '/assets/pc';
+  // Newly purchased PCs live in the pcs table; /assets/pc redirects and drops ?view=
+  if (category === 'pc') return '/assets/all';
   if (category === 'other') return '/assets/others';
   return '/assets/laptop';
+}
+
+function manualItemLabel(ex: ManualExpense): string {
+  return (
+    ex.items_short ||
+    ex.line_items?.[0]?.item_name ||
+    ex.expense_category ||
+    ex.remarks ||
+    'Expense'
+  );
 }
 
 export default function ExpenditurePage() {
@@ -340,12 +367,16 @@ export default function ExpenditurePage() {
   const [locationId, setLocationId] = useState(() => savedFilters?.locationId || '');
   const [departmentId, setDepartmentId] = useState(() => savedFilters?.departmentId || '');
   const [showAddExpense, setShowAddExpense] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null);
+  const [viewExpense, setViewExpense] = useState<ManualExpense | null>(null);
+  const [viewExpenseLoading, setViewExpenseLoading] = useState(false);
   const [savingExpense, setSavingExpense] = useState(false);
   const [expenseForm, setExpenseForm] = useState(emptyExpenseForm);
   const [pendingExpenseFiles, setPendingExpenseFiles] = useState<File[]>([]);
   const [attachDragOver, setAttachDragOver] = useState(false);
   const expenseFileInputRef = useRef<HTMLInputElement>(null);
-  const [manualExpenses, setManualExpenses] = useState<ManualExpense[]>([]);
+  /** All manuals in range (for company totals); list filters by company client-side. */
+  const [manualAll, setManualAll] = useState<ManualExpense[]>([]);
 
   const expenseDepartments = useMemo(() => {
     if (!expenseForm.company_id) return departments;
@@ -369,6 +400,11 @@ export default function ExpenditurePage() {
   const [pageSize, setPageSize] = useState<PageSize>(() =>
     normalizePageSize(savedFilters?.pageSize != null ? String(savedFilters.pageSize) : null, readStoredPageSize()),
   );
+
+  const manualExpenses = useMemo(() => {
+    if (company === 'ALL') return manualAll;
+    return manualAll.filter((ex) => sameCompany(ex.company_code, company));
+  }, [manualAll, company]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<AssetCategoryFilter, number> = {
@@ -413,6 +449,43 @@ export default function ExpenditurePage() {
     }
     return spend;
   }, [rows, manualExpenses]);
+
+  /** Inventory company cards + manual ledger spend. */
+  const companyCardsMerged = useMemo(() => {
+    const base = companyCards.length > 0 ? companyCards : summary?.by_company ?? [];
+    const map = new Map<
+      string,
+      { company_code: string; company_label: string; asset_count: number; total_spend: number }
+    >();
+    for (const co of base) {
+      const code = normalizeCompanyCode(co.company_code) || co.company_code || '—';
+      map.set(code, {
+        company_code: code,
+        company_label: companyDisplay(co.company_code, co.company_label),
+        asset_count: Number(co.asset_count) || 0,
+        total_spend: Number(co.total_spend) || 0,
+      });
+    }
+    for (const ex of manualAll) {
+      const code = normalizeCompanyCode(ex.company_code) || '—';
+      const amt = Number(ex.total_lkr) || 0;
+      const existing = map.get(code);
+      if (existing) {
+        existing.total_spend += amt;
+        existing.asset_count += 1;
+      } else {
+        map.set(code, {
+          company_code: code,
+          company_label: companyDisplay(ex.company_code, ex.company_short),
+          asset_count: 1,
+          total_spend: amt,
+        });
+      }
+    }
+    return [...map.values()]
+      .map((c) => ({ ...c, total_spend: Math.round(c.total_spend * 100) / 100 }))
+      .sort((a, b) => b.total_spend - a.total_spend);
+  }, [companyCards, summary, manualAll]);
 
   const filteredRows = useMemo(() => {
     if (category === 'all' || category === 'manual') return rows;
@@ -469,14 +542,13 @@ export default function ExpenditurePage() {
       if (locationId) params.set('location_id', locationId);
       if (departmentId) params.set('department_id', departmentId);
       if (q.trim()) params.set('q', q.trim());
-      const companyCode = normalizeCompanyCode(company);
-      if (companyCode && companyCode !== 'ALL') params.set('company', companyCode);
+      // Load all companies so sub-company totals include manuals; filter list client-side.
       const res = await api<{ data: ManualExpense[] }>(`/api/expenditures?${params.toString()}`);
-      setManualExpenses(res.data ?? []);
+      setManualAll(res.data ?? []);
     } catch {
-      setManualExpenses([]);
+      setManualAll([]);
     }
-  }, [fromDate, toDate, company, locationId, departmentId, q]);
+  }, [fromDate, toDate, locationId, departmentId, q]);
 
   const load = useCallback(async () => {
     if (!fromDate || !toDate) {
@@ -534,6 +606,7 @@ export default function ExpenditurePage() {
     const code = normalizeCompanyCode(company);
     const co =
       code && code !== 'ALL' ? companies.find((c) => c.code === code) : companies[0];
+    setEditingExpenseId(null);
     setExpenseForm({
       ...emptyExpenseForm(),
       company_id: co ? String(co.id) : '',
@@ -541,6 +614,45 @@ export default function ExpenditurePage() {
     });
     setPendingExpenseFiles([]);
     setAttachDragOver(false);
+    setShowAddExpense(true);
+  }
+
+  async function openManualView(ex: ManualExpense) {
+    setViewExpenseLoading(true);
+    setViewExpense(ex);
+    try {
+      const res = await api<{ data: ManualExpense }>(`/api/expenditures/${ex.id}`);
+      setViewExpense({ ...ex, ...(res.data ?? {}) });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not load expense');
+    } finally {
+      setViewExpenseLoading(false);
+    }
+  }
+
+  function openEditExpense(ex: ManualExpense) {
+    const line = ex.line_items?.[0];
+    const amount =
+      line?.line_total_lkr != null
+        ? String(line.line_total_lkr)
+        : ex.total_lkr != null
+          ? String(ex.total_lkr)
+          : '';
+    setEditingExpenseId(ex.id);
+    setExpenseForm({
+      company_id: ex.company_id != null ? String(ex.company_id) : '',
+      department_id: ex.department_id != null ? String(ex.department_id) : '',
+      expense_date: (ex.expense_date || todayIso()).toString().slice(0, 10),
+      item_name: line?.item_name || manualItemLabel(ex),
+      amount,
+      item_type: line?.item_type || ex.expense_category || 'other',
+      supplier_name: ex.supplier_name || ex.supplier_display || '',
+      invoice_no: ex.invoice_no || '',
+      remarks: ex.remarks || '',
+    });
+    setPendingExpenseFiles([]);
+    setAttachDragOver(false);
+    setViewExpense(null);
     setShowAddExpense(true);
   }
 
@@ -597,34 +709,43 @@ export default function ExpenditurePage() {
     }
     setSavingExpense(true);
     try {
-      const created = await api<{ data?: { id?: number } }>('/api/expenditures', {
-        method: 'POST',
-        body: JSON.stringify({
-          company_id: Number(expenseForm.company_id),
-          department_id: Number(expenseForm.department_id),
-          expense_date: expenseForm.expense_date,
-          supplier_name: expenseForm.supplier_name.trim() || null,
-          invoice_no: expenseForm.invoice_no.trim() || null,
-          expense_category: expenseForm.item_type || 'other',
-          remarks: expenseForm.remarks.trim() || null,
-          payment_status: 'paid',
-          approval_status: 'approved',
-          amount_paid_lkr: amount,
-          lines: [
-            {
-              item_name: itemName,
-              item_type: expenseForm.item_type || 'other',
-              quantity: 1,
-              unit_price_lkr: amount,
-            },
-          ],
-        }),
-      });
-      const newId = Number(created?.data?.id ?? 0);
+      const payload = {
+        company_id: Number(expenseForm.company_id),
+        department_id: Number(expenseForm.department_id),
+        expense_date: expenseForm.expense_date,
+        supplier_name: expenseForm.supplier_name.trim() || null,
+        invoice_no: expenseForm.invoice_no.trim() || null,
+        expense_category: expenseForm.item_type || 'other',
+        remarks: expenseForm.remarks.trim() || null,
+        payment_status: 'paid',
+        approval_status: 'approved',
+        amount_paid_lkr: amount,
+        lines: [
+          {
+            item_name: itemName,
+            item_type: expenseForm.item_type || 'other',
+            quantity: 1,
+            unit_price_lkr: amount,
+          },
+        ],
+      };
+      let expenseId = editingExpenseId;
+      if (editingExpenseId != null) {
+        await api(`/api/expenditures/${editingExpenseId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        const created = await api<{ data?: { id?: number } }>('/api/expenditures', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        expenseId = Number(created?.data?.id ?? 0) || null;
+      }
       let attachNote = '';
-      if (newId > 0 && pendingExpenseFiles.length > 0) {
+      if (expenseId != null && expenseId > 0 && pendingExpenseFiles.length > 0) {
         try {
-          const n = await uploadExpenseAttachments(newId, pendingExpenseFiles);
+          const n = await uploadExpenseAttachments(expenseId, pendingExpenseFiles);
           attachNote = n > 0 ? ` ${n} file${n === 1 ? '' : 's'} attached.` : '';
         } catch (attachErr) {
           attachNote = ' (expense saved; some attachments failed to upload)';
@@ -633,8 +754,11 @@ export default function ExpenditurePage() {
           );
         }
       }
-      toast.success(`Expense added.${attachNote}`);
+      toast.success(
+        editingExpenseId != null ? `Expense updated.${attachNote}` : `Expense added.${attachNote}`,
+      );
       setShowAddExpense(false);
+      setEditingExpenseId(null);
       setExpenseForm(emptyExpenseForm());
       setPendingExpenseFiles([]);
       await load();
@@ -872,12 +996,14 @@ export default function ExpenditurePage() {
         </section>
       ) : null}
 
-      {!loading && summary ? (
+      {!loading && (summary || companyCardsMerged.length > 0) ? (
         <section className="exp2-company-block">
-          <div className="exp2-company-title">Count &amp; spend by sub-company · {periodHint}</div>
+          <div className="exp2-company-title">
+            Count &amp; spend by sub-company (purchases + manual) · {periodHint}
+          </div>
           <div className="exp2-company-row">
             <div className="exp2-company-cards">
-              {(companyCards.length > 0 ? companyCards : summary.by_company).map((co) => {
+              {companyCardsMerged.map((co) => {
                 const tone = companyTone(co.company_code);
                 const active = sameCompany(company, co.company_code);
                 return (
@@ -901,7 +1027,7 @@ export default function ExpenditurePage() {
                     <div className="exp2-co-text">
                       <strong>{companyDisplay(co.company_code, co.company_label)}</strong>
                       <span>
-                        {co.asset_count} asset{co.asset_count === 1 ? '' : 's'}
+                        {co.asset_count} record{co.asset_count === 1 ? '' : 's'}
                       </span>
                     </div>
                     <div className="exp2-co-amt">{formatLkr(co.total_spend)}</div>
@@ -1060,15 +1186,23 @@ export default function ExpenditurePage() {
               </thead>
               <tbody>
                 {manualExpenses.map((ex) => {
-                  const item =
-                    ex.items_short ||
-                    ex.line_items?.[0]?.item_name ||
-                    ex.expense_category ||
-                    ex.remarks ||
-                    'Expense';
+                  const item = manualItemLabel(ex);
                   const tone = companyTone(ex.company_code);
                   return (
-                    <tr key={ex.id}>
+                    <tr
+                      key={ex.id}
+                      className="exp2-row-click"
+                      role="button"
+                      tabIndex={0}
+                      title="Open expense"
+                      onClick={() => void openManualView(ex)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void openManualView(ex);
+                        }
+                      }}
+                    >
                       <td className="exp2-date">
                         {(ex.expense_date || '—').toString().slice(0, 10)}
                       </td>
@@ -1094,13 +1228,137 @@ export default function ExpenditurePage() {
       ) : null}
 
       <Modal
-        open={showAddExpense}
-        title="Add Expense"
+        open={!!viewExpense}
+        title={viewExpense?.reference_no || 'Manual expense'}
         eyebrow="IT Expenditure"
-        subtitle="Record a manual expense with company and department."
+        subtitle="Ledger expense details"
+        onClose={() => {
+          if (!viewExpenseLoading) setViewExpense(null);
+        }}
+        wide
+        footer={
+          <>
+            <button type="button" className="btn btn-soft" onClick={() => setViewExpense(null)}>
+              Close
+            </button>
+            {canAddExpense && viewExpense ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => openEditExpense(viewExpense)}
+              >
+                Edit
+              </button>
+            ) : null}
+          </>
+        }
+      >
+        {viewExpenseLoading && !viewExpense ? <LoadingSkeleton rows={4} /> : null}
+        {viewExpense ? (
+          <div className="exp2-manual-view">
+            <dl className="exp2-manual-grid">
+              <div>
+                <dt>Date</dt>
+                <dd>{(viewExpense.expense_date || '—').toString().slice(0, 10)}</dd>
+              </div>
+              <div>
+                <dt>Company</dt>
+                <dd>{companyDisplay(viewExpense.company_code, viewExpense.company_short)}</dd>
+              </div>
+              <div>
+                <dt>Department</dt>
+                <dd>{viewExpense.department_name || '—'}</dd>
+              </div>
+              <div>
+                <dt>Type</dt>
+                <dd>{viewExpense.expense_category || viewExpense.line_items?.[0]?.item_type || '—'}</dd>
+              </div>
+              <div>
+                <dt>Amount</dt>
+                <dd className="exp2-price">{formatLkr(viewExpense.total_lkr ?? 0)}</dd>
+              </div>
+              <div>
+                <dt>Supplier</dt>
+                <dd>{viewExpense.supplier_name || viewExpense.supplier_display || '—'}</dd>
+              </div>
+              <div>
+                <dt>Invoice</dt>
+                <dd>{viewExpense.invoice_no || '—'}</dd>
+              </div>
+              <div>
+                <dt>Reference</dt>
+                <dd>{viewExpense.reference_no || '—'}</dd>
+              </div>
+            </dl>
+            <div className="exp2-manual-block">
+              <h4>Items</h4>
+              {(viewExpense.line_items ?? []).length > 0 ? (
+                <ul>
+                  {(viewExpense.line_items ?? []).map((ln, i) => (
+                    <li key={i}>
+                      <strong>{ln.item_name || 'Item'}</strong>
+                      <span>
+                        {formatLkr(ln.line_total_lkr ?? ln.unit_price_lkr ?? 0)}
+                        {ln.quantity != null && Number(ln.quantity) !== 1
+                          ? ` · qty ${ln.quantity}`
+                          : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{manualItemLabel(viewExpense)}</p>
+              )}
+            </div>
+            {viewExpense.remarks ? (
+              <div className="exp2-manual-block">
+                <h4>Remarks</h4>
+                <p>{viewExpense.remarks}</p>
+              </div>
+            ) : null}
+            {(viewExpense.attachments ?? []).length > 0 ? (
+              <div className="exp2-manual-block">
+                <h4>Attachments</h4>
+                <ul>
+                  {(viewExpense.attachments ?? []).map((a) => {
+                    const name = a.original_name || a.file_name || `File #${a.id}`;
+                    return (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          className="btn btn-soft exp2-attach-btn"
+                          onClick={() =>
+                            void downloadAuthenticated(
+                              `/api/expenditures/${viewExpense.id}/attachments/${a.id}`,
+                              name,
+                            )
+                          }
+                        >
+                          {name}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={showAddExpense}
+        title={editingExpenseId != null ? 'Edit expense' : 'Add Expense'}
+        eyebrow="IT Expenditure"
+        subtitle={
+          editingExpenseId != null
+            ? 'Update this manual expense.'
+            : 'Record a manual expense with company and department.'
+        }
         onClose={() => {
           if (!savingExpense) {
             setShowAddExpense(false);
+            setEditingExpenseId(null);
             setPendingExpenseFiles([]);
           }
         }}
@@ -1113,6 +1371,7 @@ export default function ExpenditurePage() {
               disabled={savingExpense}
               onClick={() => {
                 setShowAddExpense(false);
+                setEditingExpenseId(null);
                 setPendingExpenseFiles([]);
               }}
             >
@@ -1124,7 +1383,7 @@ export default function ExpenditurePage() {
               className="btn btn-primary"
               disabled={savingExpense}
             >
-              {savingExpense ? 'Saving…' : 'Save expense'}
+              {savingExpense ? 'Saving…' : editingExpenseId != null ? 'Save changes' : 'Save expense'}
             </button>
           </>
         }
@@ -1410,6 +1669,52 @@ export default function ExpenditurePage() {
         .branch-stat-hint {
           font-size: 0.72rem;
           color: var(--muted);
+        }
+        .exp2-manual-view { display: grid; gap: 1rem; }
+        .exp2-manual-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+          gap: 0.75rem 1rem;
+          margin: 0;
+        }
+        .exp2-manual-grid dt {
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: var(--muted);
+          margin-bottom: 0.2rem;
+        }
+        .exp2-manual-grid dd { margin: 0; font-weight: 600; }
+        .exp2-manual-block h4 {
+          margin: 0 0 0.45rem;
+          font-size: 0.75rem;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+          color: var(--muted);
+        }
+        .exp2-manual-block ul {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: grid;
+          gap: 0.4rem;
+        }
+        .exp2-manual-block li {
+          display: flex;
+          justify-content: space-between;
+          gap: 0.75rem;
+          align-items: center;
+          padding: 0.45rem 0.6rem;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          background: var(--neutral-soft);
+        }
+        .exp2-manual-block p { margin: 0; color: var(--text); }
+        .exp2-attach-btn {
+          padding: 0.2rem 0.55rem;
+          font-size: 0.78rem;
         }
       `}</style>
     </main>
