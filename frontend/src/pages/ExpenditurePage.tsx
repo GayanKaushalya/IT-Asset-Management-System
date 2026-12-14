@@ -482,9 +482,17 @@ export default function ExpenditurePage() {
         });
       }
     }
+    const order = ['IT', 'IMS', 'ISP'];
     return [...map.values()]
       .map((c) => ({ ...c, total_spend: Math.round(c.total_spend * 100) / 100 }))
-      .sort((a, b) => b.total_spend - a.total_spend);
+      .sort((a, b) => {
+        const ai = order.indexOf(normalizeCompanyCode(a.company_code));
+        const bi = order.indexOf(normalizeCompanyCode(b.company_code));
+        const ao = ai === -1 ? 99 : ai;
+        const bo = bi === -1 ? 99 : bi;
+        if (ao !== bo) return ao - bo;
+        return a.company_label.localeCompare(b.company_label);
+      });
   }, [companyCards, summary, manualAll]);
 
   const filteredRows = useMemo(() => {

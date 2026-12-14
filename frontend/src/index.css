@@ -2889,10 +2889,16 @@ html[data-theme='dark'] .tab-btn.active {
 
 .exp2-company-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.85rem;
   width: 100%;
   align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .exp2-company-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 .exp2-co-card {
@@ -2903,8 +2909,9 @@ html[data-theme='dark'] .tab-btn.active {
   text-align: left;
   cursor: pointer;
   width: 100%;
+  height: 100%;
   min-width: 0;
-  min-height: 4.75rem;
+  min-height: 5rem;
   box-sizing: border-box;
   border: 1px solid var(--border);
   flex-wrap: nowrap;
@@ -2952,6 +2959,7 @@ html[data-theme='dark'] .tab-btn.active {
   display: grid;
   gap: 0.2rem;
   min-width: 0;
+  flex: 1 1 0;
 }
 
 .exp2-co-text strong {
