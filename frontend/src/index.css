@@ -2901,6 +2901,11 @@ html[data-theme='dark'] .tab-btn.active {
   }
 }
 
+.exp2-company-cards .card + .card,
+.exp2-co-card + .exp2-co-card {
+  margin-top: 0;
+}
+
 .exp2-co-card {
   display: flex;
   align-items: center;
@@ -2915,6 +2920,8 @@ html[data-theme='dark'] .tab-btn.active {
   box-sizing: border-box;
   border: 1px solid var(--border);
   flex-wrap: nowrap;
+  margin: 0;
+  align-self: stretch;
 }
 
 .exp2-co-card.is-active {
