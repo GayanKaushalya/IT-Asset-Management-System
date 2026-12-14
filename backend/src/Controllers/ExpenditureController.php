@@ -241,6 +241,13 @@ final class ExpenditureController
         try {
             $this->pdo->beginTransaction();
             $h = $parsed['header'];
+            // Totals are recalculated from lines — omit so PDO has no unbound params.
+            unset(
+                $h['subtotal_lkr'],
+                $h['discount_total_lkr'],
+                $h['tax_total_lkr'],
+                $h['total_lkr']
+            );
             $this->pdo->prepare(
                 'UPDATE it_expenditures SET
                     expense_date = :expense_date,
