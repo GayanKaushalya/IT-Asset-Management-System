@@ -553,6 +553,11 @@ export default function AssetsPage() {
   >([]);
   const [lostDateModalOpen, setLostDateModalOpen] = useState(false);
   const [lostEventDate, setLostEventDate] = useState('');
+  const [disposeReasonModalOpen, setDisposeReasonModalOpen] = useState(false);
+  const [disposeReasonDraft, setDisposeReasonDraft] = useState('');
+  const [pendingDisposeStatus, setPendingDisposeStatus] = useState<'disposed' | 'retired' | null>(
+    null,
+  );
   const [statusEventNote, setStatusEventNote] = useState('');
   const [lifecycleRefreshKey, setLifecycleRefreshKey] = useState(0);
   const [pcReplaceOpen, setPcReplaceOpen] = useState(false);
@@ -1105,8 +1110,19 @@ export default function AssetsPage() {
       setLostDateModalOpen(true);
       return;
     }
+    if (
+      (next === 'disposed' || next === 'retired') &&
+      form.status !== next
+    ) {
+      setPendingDisposeStatus(next);
+      setDisposeReasonDraft(statusEventNote.trim());
+      setDisposeReasonModalOpen(true);
+      return;
+    }
     setForm((prev) => ({ ...prev, status: next }));
-    if (next !== 'lost') setStatusEventNote('');
+    if (next !== 'lost' && next !== 'disposed' && next !== 'retired') {
+      setStatusEventNote('');
+    }
   }
 
   function confirmLostStolenDate() {
@@ -1117,6 +1133,19 @@ export default function AssetsPage() {
     setForm((prev) => ({ ...prev, status: 'lost' }));
     setStatusEventNote(`Lost / stolen on ${lostEventDate}`);
     setLostDateModalOpen(false);
+  }
+
+  function confirmDisposeReason() {
+    const reason = disposeReasonDraft.trim();
+    if (!reason) {
+      toast.error('Disposal reason is required');
+      return;
+    }
+    if (!pendingDisposeStatus) return;
+    setForm((prev) => ({ ...prev, status: pendingDisposeStatus }));
+    setStatusEventNote(reason);
+    setDisposeReasonModalOpen(false);
+    setPendingDisposeStatus(null);
   }
 
   async function onSave(e: FormEvent) {
@@ -1133,6 +1162,15 @@ export default function AssetsPage() {
       return;
     }
     const isPersonCat = category === 'laptop' || category === 'mobile_phone';
+    const statusLower = String(form.status || '').toLowerCase();
+    if (
+      (statusLower === 'disposed' || statusLower === 'retired') &&
+      !statusEventNote.trim()
+    ) {
+      setError('Disposal reason is required');
+      toast.error('Disposal reason is required — explain why this asset is disposed');
+      return;
+    }
     // Name (current holder) is required for all laptop/phone statuses, including Available
     if (isPersonCat && !form.name.trim()) {
       setError(savingSim ? 'Owner name is required' : 'Name (current holder) is required');
@@ -1245,7 +1283,11 @@ export default function AssetsPage() {
         ...(category === 'laptop'
           ? { is_on_loan: (form.status || 'available') === 'on_loan' }
           : {}),
-        ...(statusEventNote.trim() ? { status_note: statusEventNote.trim() } : {}),
+        ...((statusLower === 'disposed' ||
+          statusLower === 'retired' ||
+          statusEventNote.trim())
+          ? { status_note: statusEventNote.trim() }
+          : {}),
       };
 
       // Storage: PCs/laptops use separate HDD + SSD; phones keep a single capacity.
@@ -1571,6 +1613,9 @@ export default function AssetsPage() {
     setStatusEventNote('');
     setLostEventDate('');
     setLostDateModalOpen(false);
+    setDisposeReasonModalOpen(false);
+    setDisposeReasonDraft('');
+    setPendingDisposeStatus(null);
     if (backToView) {
       void openDetails(backToView.id, backToView.category);
     }
@@ -1594,6 +1639,7 @@ export default function AssetsPage() {
       const res = await api<{ data: Asset }>(`/api/assets/${category}/${id}`);
       setForm(assetToForm(res.data));
       setEditAsset(res.data);
+      setStatusEventNote('');
       const co = String(res.data.company_code ?? '')
         .trim()
         .toUpperCase();
@@ -1613,6 +1659,28 @@ export default function AssetsPage() {
         setStatusHistory(hist.data ?? []);
       } catch {
         setStatusHistory([]);
+      }
+      const assetStatus = String(res.data.status ?? '').toLowerCase();
+      if (assetStatus === 'disposed' || assetStatus === 'retired') {
+        try {
+          const disp = await api<{
+            data: {
+              id: number;
+              dispose_notes?: string | null;
+              is_replacement?: boolean;
+            }[];
+          }>(
+            `/api/reports/disposals?category=${encodeURIComponent(category)}&asset_id=${id}&per_page=10`,
+          );
+          const rows = disp.data ?? [];
+          const statusRow =
+            rows.find((r) => !r.is_replacement) ?? rows[0];
+          if (statusRow?.dispose_notes) {
+            setStatusEventNote(String(statusRow.dispose_notes));
+          }
+        } catch {
+          /* optional — reason can still be entered on save */
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load asset');
@@ -2561,6 +2629,48 @@ export default function AssetsPage() {
         </label>
       </Modal>
 
+      <Modal
+        open={disposeReasonModalOpen}
+        title="Disposal reason"
+        subtitle="Why is this asset being disposed? This appears on the Dispose Asset Report."
+        onClose={() => {
+          setDisposeReasonModalOpen(false);
+          setPendingDisposeStatus(null);
+          setDisposeReasonDraft('');
+        }}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-soft"
+              onClick={() => {
+                setDisposeReasonModalOpen(false);
+                setPendingDisposeStatus(null);
+                setDisposeReasonDraft('');
+              }}
+            >
+              Cancel
+            </button>
+            <button type="button" className="btn btn-primary" onClick={confirmDisposeReason}>
+              Confirm
+            </button>
+          </>
+        }
+      >
+        <label className="asset-field" style={{ display: 'grid', gap: '0.35rem' }}>
+          <span className="asset-field-label">Reason for disposal *</span>
+          <textarea
+            className="textarea"
+            rows={3}
+            required
+            autoFocus
+            placeholder="e.g. End of life, damaged beyond repair, hardware upgrade…"
+            value={disposeReasonDraft}
+            onChange={(e) => setDisposeReasonDraft(e.target.value)}
+          />
+        </label>
+      </Modal>
+
       {showAddModal ? (
         <div
           className="modal-backdrop"
@@ -2987,6 +3097,18 @@ export default function AssetsPage() {
                         {statusEventNote}
                       </p>
                     ) : null}
+                    {form.status === 'disposed' || form.status === 'retired' ? (
+                      <Field label="Disposal reason *" icon={<IconNote />} className="span-2">
+                        <textarea
+                          className="asset-control bare area"
+                          rows={2}
+                          required
+                          placeholder="Why was this asset disposed?"
+                          value={statusEventNote}
+                          onChange={(e) => setStatusEventNote(e.target.value)}
+                        />
+                      </Field>
+                    ) : null}
                     <Field label="Specification" icon={<IconNote />} className="span-2">
                       <textarea className="asset-control bare area" rows={3} placeholder="Enter specification" value={form.specification} onChange={(e) => setForm((prev) => ({ ...prev, specification: e.target.value }))} />
                     </Field>
@@ -3335,6 +3457,18 @@ export default function AssetsPage() {
                         >
                           {statusEventNote}
                         </p>
+                      ) : null}
+                      {form.status === 'disposed' || form.status === 'retired' ? (
+                        <Field label="Disposal reason *" icon={<IconNote />} className="span-2">
+                          <textarea
+                            className="asset-control bare area"
+                            rows={2}
+                            required
+                            placeholder="Why was this asset disposed?"
+                            value={statusEventNote}
+                            onChange={(e) => setStatusEventNote(e.target.value)}
+                          />
+                        </Field>
                       ) : null}
                       {editingId ? (
                         <Field label="Internal Asset Tag" icon={<IconTag />}>

@@ -860,6 +860,21 @@ final class AssetController
             }
         }
 
+        $statusInBody = array_key_exists('status', $body);
+        $newStatus = $statusInBody ? strtolower(trim((string) ($body['status'] ?? ''))) : '';
+        $oldStatus = strtolower(trim((string) ($asset['status'] ?? '')));
+        $statusNote = trim((string) ($request->input('status_note') ?? $body['status_note'] ?? ''));
+        if (
+            $statusInBody
+            && $newStatus !== ''
+            && $newStatus !== $oldStatus
+            && in_array($newStatus, ['disposed', 'retired'], true)
+            && $statusNote === ''
+        ) {
+            Response::error('Disposal reason is required when marking an asset as disposed', 422);
+            return;
+        }
+
         $row = null;
         try {
             $this->pdo->beginTransaction();
@@ -873,21 +888,37 @@ final class AssetController
             }
 
             // Manual status changes — status only; do not clear current holder on Available
-            $statusInBody = array_key_exists('status', $body);
-            $newStatus = $statusInBody ? strtolower(trim((string) ($body['status'] ?? ''))) : '';
-            $oldStatus = strtolower(trim((string) ($asset['status'] ?? '')));
             if ($statusInBody && $newStatus !== '' && $newStatus !== $oldStatus) {
-                $note = trim((string) ($request->input('status_note') ?? $body['status_note'] ?? ''));
                 $this->recordStatusChange(
                     $category,
                     $id,
                     (int) $asset['company_id'],
                     $oldStatus,
                     $newStatus,
-                    $note !== '' ? $note : null,
+                    $statusNote !== '' ? $statusNote : null,
                     $user,
                     (string) ($asset['asset_tag'] ?? '')
                 );
+            } elseif (
+                $statusInBody
+                && in_array($newStatus, ['disposed', 'retired'], true)
+                && array_key_exists('status_note', $body)
+            ) {
+                // Already disposed — allow editing the disposal reason without a status change
+                try {
+                    $assetRow = is_array($row) ? $row : $this->find($category, $id);
+                    if (is_array($assetRow)) {
+                        (new DisposeController($this->pdo))->recordStatusDisposed(
+                            $category,
+                            $assetRow,
+                            $user,
+                            $statusNote,
+                            false
+                        );
+                    }
+                } catch (\Throwable) {
+                    // ignore report sync failures
+                }
             }
             // Keep legacy is_on_loan boolean aligned with On loan status (laptops)
             if ($category === 'laptop' && $statusInBody && $newStatus !== '') {

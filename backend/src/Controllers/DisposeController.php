@@ -113,6 +113,12 @@ final class DisposeController
             $params['category'] = $category;
         }
 
+        $assetIdFilter = (int) $request->input('asset_id', 0);
+        if ($assetIdFilter > 0) {
+            $where[] = 'd.asset_id = :asset_id';
+            $params['asset_id'] = $assetIdFilter;
+        }
+
         if ($reason === 'replacement') {
             $where[] = 'd.is_replacement = TRUE';
         } elseif ($reason !== '' && $reason !== 'all') {
@@ -407,8 +413,17 @@ final class DisposeController
      * @param array<string, mixed> $asset
      * @param array<string, mixed> $user
      */
-    public function recordStatusDisposed(string $category, array $asset, array $user, ?string $note = null): void
-    {
+    /**
+     * @param array<string, mixed> $asset
+     * @param array<string, mixed> $user
+     */
+    public function recordStatusDisposed(
+        string $category,
+        array $asset,
+        array $user,
+        ?string $note = null,
+        bool $refreshDisposedOn = true,
+    ): void {
         try {
             $this->ensureTable();
         } catch (\Throwable) {
@@ -422,6 +437,7 @@ final class DisposeController
 
         $snap = $this->snapshotFromAsset($category, $asset);
         $uid = isset($user['id']) ? (int) $user['id'] : null;
+        $notesValue = $note !== null && trim($note) !== '' ? trim($note) : null;
 
         // Upsert: one status-disposal row per asset (replacements stay separate).
         $existing = $this->pdo->prepare(
@@ -433,6 +449,11 @@ final class DisposeController
         $rowId = $existing->fetchColumn();
 
         if ($rowId) {
+            $setDate = $refreshDisposedOn ? ', disposed_on = CURRENT_DATE' : '';
+            // When a note is provided (new dispose or edit reason), overwrite dispose_notes.
+            $setNotes = $note !== null
+                ? ', dispose_notes = :dispose_notes'
+                : '';
             $upd = $this->pdo->prepare(
                 'UPDATE asset_disposals SET
                     company_id = :company_id,
@@ -442,14 +463,14 @@ final class DisposeController
                     model = :model,
                     serial_number = :serial_number,
                     previous_holder = :previous_holder,
-                    dispose_reason = COALESCE(NULLIF(dispose_reason, \'\'), \'disposed\'),
-                    dispose_notes = COALESCE(:dispose_notes, dispose_notes),
-                    disposed_on = CURRENT_DATE,
+                    dispose_reason = COALESCE(NULLIF(dispose_reason, \'\'), \'disposed\')'
+                    . $setNotes
+                    . $setDate . ',
                     updated_by = :updated_by,
                     updated_at = NOW()
                  WHERE id = :id'
             );
-            $upd->execute([
+            $params = [
                 'company_id' => $snap['company_id'],
                 'location_id' => $snap['location_id'],
                 'asset_tag' => $snap['asset_tag'] ?: null,
@@ -457,10 +478,13 @@ final class DisposeController
                 'model' => $snap['model'] ?: null,
                 'serial_number' => $snap['serial_number'] ?: null,
                 'previous_holder' => $snap['previous_holder'] ?: null,
-                'dispose_notes' => $note !== null && $note !== '' ? $note : null,
                 'updated_by' => $uid,
                 'id' => (int) $rowId,
-            ]);
+            ];
+            if ($note !== null) {
+                $params['dispose_notes'] = $notesValue;
+            }
+            $upd->execute($params);
             return;
         }
 
@@ -482,7 +506,7 @@ final class DisposeController
             'model' => $snap['model'] ?: null,
             'serial_number' => $snap['serial_number'] ?: null,
             'previous_holder' => $snap['previous_holder'] ?: null,
-            'dispose_notes' => $note !== null && $note !== '' ? $note : null,
+            'dispose_notes' => $notesValue,
             'created_by' => $uid,
             'updated_by' => $uid,
         ]);
