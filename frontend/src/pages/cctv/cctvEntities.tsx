@@ -174,7 +174,6 @@ export const CCTV_ENTITIES: Record<EntityId, EntityConfig> = {
       { key: 'hdd_capacity', label: 'HDD', placeholder: 'e.g. 4TB' },
       { key: 'additional_hdd_info', label: 'Additional HDD info', type: 'textarea', full: true },
       { key: 'recording_duration_days', label: 'Recording duration (days)', type: 'number', placeholder: 'e.g. 19' },
-      { key: 'recording_duration', label: 'Recording duration', placeholder: 'e.g. 19 Days' },
       {
         key: 'additional_specification',
         label: 'Additional specification',

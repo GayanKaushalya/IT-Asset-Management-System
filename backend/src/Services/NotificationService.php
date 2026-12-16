@@ -31,7 +31,7 @@ final class NotificationService
     ): void {
         $title = 'Asset marked available';
         $body = "{$assetTag} is back in stock and ready for assignment.";
-        $link = $this->assetLink($assetType);
+        $link = $this->assetLink($assetType, $assetId);
 
         $this->insertForCompanyAdmins($companyId, 'asset_available', $title, $body, $link, $assetType, $assetId, $actorUserId);
     }
@@ -63,7 +63,7 @@ final class NotificationService
             'status_change',
             $title,
             $body,
-            $this->assetLink($assetType),
+            $this->assetLink($assetType, $assetId),
             $assetType,
             $assetId,
             $actorUserId
@@ -203,7 +203,7 @@ final class NotificationService
                 'type' => $type,
                 'title' => $title,
                 'body' => $body,
-                'link' => $this->assetLink($assetType),
+                'link' => $this->assetLink($assetType, $assetId),
                 'atype' => $assetType,
                 'aid' => $assetId,
             ]);
@@ -311,15 +311,21 @@ final class NotificationService
         $stmt->execute();
         $rows = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $assetType = (string) ($row['asset_type'] ?? '');
+            $assetId = $row['asset_id'] !== null ? (int) $row['asset_id'] : null;
+            // Always deep-link to the asset View tab when we know the id (covers older rows too).
+            $link = $assetId !== null && $assetId > 0
+                ? $this->assetLink($assetType, $assetId)
+                : (string) ($row['link'] ?? '');
             $rows[] = [
                 'id' => 'db-' . $row['id'],
                 'db_id' => (int) $row['id'],
                 'type' => $row['type'],
                 'title' => $row['title'],
                 'body' => $row['body'],
-                'link' => $row['link'],
-                'asset_type' => $row['asset_type'],
-                'asset_id' => $row['asset_id'] !== null ? (int) $row['asset_id'] : null,
+                'link' => $link !== '' ? $link : '/reports/maintenance',
+                'asset_type' => $assetType !== '' ? $assetType : null,
+                'asset_id' => $assetId,
                 'is_read' => false,
                 'created_at' => $row['created_at'],
                 'source' => 'stored',
@@ -328,14 +334,18 @@ final class NotificationService
         return $rows;
     }
 
-    private function assetLink(string $category): string
+    private function assetLink(string $category, ?int $assetId = null): string
     {
-        return match ($category) {
+        $base = match ($category) {
             'laptop' => '/assets/laptop',
             'mobile_phone' => '/assets/mobile-phones',
             'pc' => '/assets/all',
-            'other' => '/assets/others',
+            'other', 'printer' => '/assets/others',
             default => '/assets/all',
         };
+        if ($assetId !== null && $assetId > 0) {
+            return $base . '?view=' . $assetId;
+        }
+        return $base;
     }
 }
