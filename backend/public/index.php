@@ -551,6 +551,9 @@ $router->add('POST', '/api/email-accounts', $authed(static function (Request $re
 $router->add('POST', '/api/email-accounts/{id}/reveal', $authed(static function (Request $req, array $user, array $params) use ($pdo, $makeVault): void {
     (new EmailAccountController($pdo, $makeVault()))->reveal($req, $user, $params);
 }));
+$router->add('POST', '/api/email-accounts/{id}/transfer', $authed(static function (Request $req, array $user, array $params) use ($pdo, $makeVault): void {
+    (new EmailAccountController($pdo, $makeVault()))->transfer($req, $user, $params);
+}));
 $router->add('PUT', '/api/email-accounts/users/{id}', $authed(static function (Request $req, array $user, array $params) use ($pdo, $makeVault): void {
     (new EmailAccountController($pdo, $makeVault()))->updateUser($req, $user, $params);
 }));

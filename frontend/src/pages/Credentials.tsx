@@ -154,6 +154,8 @@ export default function CredentialsPage() {
   const [editingEmailUserId, setEditingEmailUserId] = useState<number | null>(null);
   const [editingWifiId, setEditingWifiId] = useState<number | null>(null);
   const [editingEmailId, setEditingEmailId] = useState<number | null>(null);
+  /** Company the mailbox belonged to when the edit modal opened (for transfer detection). */
+  const [editingEmailCompanyId, setEditingEmailCompanyId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [existingEmailHint, setExistingEmailHint] = useState(false);
   const [showFormPassword, setShowFormPassword] = useState(false);
@@ -191,9 +193,11 @@ export default function CredentialsPage() {
   );
 
   const formCompany = useMemo(() => {
-    const code = form.company_code === 'OTHER' ? 'IT' : form.company_code;
+    // WiFi has no OTHER company — map to IT for lookups.
+    const code =
+      mainTab === 'wifi' && form.company_code === 'OTHER' ? 'IT' : form.company_code;
     return companies.find((c) => c.code === code) ?? activeCompany;
-  }, [companies, form.company_code, activeCompany]);
+  }, [companies, form.company_code, activeCompany, mainTab]);
 
   const formLocations = useMemo(
     () => (formCompany ? locations.filter((l) => Number(l.company_id) === formCompany.id) : []),
@@ -206,7 +210,9 @@ export default function CredentialsPage() {
   );
 
   const isOtherTab = companyTab === 'OTHER';
-  const emailDomain = EMAIL_DOMAINS[companyTab] ?? '';
+  const formIsOther = form.company_code === 'OTHER';
+  const emailDomain =
+    EMAIL_DOMAINS[form.company_code] ?? EMAIL_DOMAINS[companyTab] ?? '';
   const isEditing = editingEmailUserId !== null || editingWifiId !== null;
 
   const filteredRows = useMemo(() => {
@@ -400,11 +406,13 @@ export default function CredentialsPage() {
   }
 
   function emptyForm(locationId = '', companyCode: CompanyTab = listCompany) {
+    const code =
+      mainTab === 'wifi' && companyCode === 'OTHER' ? ('IT' as CompanyTab) : companyCode;
     return {
       username: '',
       email_local: '',
       email_full: '',
-      company_code: companyCode === 'OTHER' ? 'IT' : companyCode,
+      company_code: code,
       location_id: locationId,
       password: '',
       wifi_name: '',
@@ -416,6 +424,7 @@ export default function CredentialsPage() {
     setEditingEmailUserId(null);
     setEditingWifiId(null);
     setEditingEmailId(null);
+    setEditingEmailCompanyId(null);
     setShowFormPassword(false);
     setPasswordLoading(false);
     setCurrentVaultPassword(null);
@@ -437,10 +446,11 @@ export default function CredentialsPage() {
     setEditingEmailUserId(null);
     setEditingWifiId(null);
     setEditingEmailId(null);
+    setEditingEmailCompanyId(null);
     setShowFormPassword(false);
     setCurrentVaultPassword(null);
     const firstLoc = companyLocations[0];
-    setForm(emptyForm(firstLoc ? String(firstLoc.id) : ''));
+    setForm(emptyForm(firstLoc ? String(firstLoc.id) : '', companyTab));
     setShowModal(true);
   }
 
@@ -449,17 +459,22 @@ export default function CredentialsPage() {
     setEditingEmailUserId(Number(r.user_row_id));
     const emailId = Number(r.email_id);
     setEditingEmailId(emailId);
+    setEditingEmailCompanyId(r.company_id != null ? Number(r.company_id) : null);
     setEditingWifiId(null);
     setShowFormPassword(false);
     setCurrentVaultPassword(null);
     const email = String(r.email_address ?? '');
+    const codeRaw = String(r.company_code ?? listCompany).toUpperCase();
+    const companyCode = (
+      ['IT', 'IMS', 'ISP', 'FOTON', 'OTHER'].includes(codeRaw) ? codeRaw : listCompany
+    ) as CompanyTab;
     // Leave password blank on edit so browser autofill / stale values cannot overwrite
     // another admin's newer password when Save is clicked.
     setForm({
       username: String(r.user_name ?? ''),
       email_local: emailLocalPart(email),
       email_full: email,
-      company_code: listCompany,
+      company_code: companyCode,
       location_id: r.location_id != null ? String(r.location_id) : '',
       password: '',
       wifi_name: '',
@@ -520,20 +535,20 @@ export default function CredentialsPage() {
     e.preventDefault();
     try {
       if (mainTab === 'emails') {
-        if (!activeCompany) {
+        if (!formCompany) {
           toast.error('Company not ready yet — wait a moment and try again');
           return;
         }
         const personName = form.username.trim();
         const fullEmail = (
-          isOtherTab
+          formIsOther
             ? form.email_full.trim()
             : form.email_local
               ? `${emailLocalPart(form.email_local)}@${emailDomain}`
               : ''
         ).toLowerCase();
         if (!fullEmail || !fullEmail.includes('@')) {
-          toast.error(isOtherTab ? 'Enter the full email address' : 'Enter the email name (before @)');
+          toast.error(formIsOther ? 'Enter the full email address' : 'Enter the email name (before @)');
           return;
         }
         if (!form.location_id) {
@@ -541,7 +556,21 @@ export default function CredentialsPage() {
           return;
         }
 
-        if (editingEmailUserId !== null) {
+        if (editingEmailUserId !== null && editingEmailId !== null) {
+          const companyChanged =
+            editingEmailCompanyId != null &&
+            Number(editingEmailCompanyId) !== Number(formCompany.id);
+
+          if (companyChanged) {
+            await api(`/api/email-accounts/${editingEmailId}/transfer`, {
+              method: 'POST',
+              body: JSON.stringify({
+                company_id: formCompany.id,
+                location_id: Number(form.location_id),
+              }),
+            });
+          }
+
           const payload: Record<string, unknown> = {
             user_name: personName,
             email_address: fullEmail,
@@ -550,13 +579,23 @@ export default function CredentialsPage() {
           if (form.password.trim() !== '') {
             payload.password = form.password;
           }
-          await api(`/api/email-accounts/users/${editingEmailUserId}`, {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          });
+          // After a cross-company merge the user row still exists on the target mailbox.
+          try {
+            await api(`/api/email-accounts/users/${editingEmailUserId}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+          } catch (updErr) {
+            if (!companyChanged) throw updErr;
+            // Transfer alone succeeded when merge moved profiles off the old account.
+          }
+
+          if (form.company_code !== listCompany) {
+            setCompanyTab(form.company_code);
+          }
         } else {
           const payload: Record<string, unknown> = {
-            company_id: activeCompany.id,
+            company_id: formCompany.id,
             user_name: personName,
             email_address: fullEmail,
             location_id: Number(form.location_id),
@@ -566,6 +605,9 @@ export default function CredentialsPage() {
             method: 'POST',
             body: JSON.stringify(payload),
           });
+          if (form.company_code !== listCompany) {
+            setCompanyTab(form.company_code);
+          }
         }
       } else if (editingWifiId !== null) {
         if (!formCompany) {
@@ -970,6 +1012,16 @@ export default function CredentialsPage() {
                             }
                             onUpdate={() => void openEditEmail(r)}
                             onDelete={() => void onDeleteEmail(r)}
+                            extraItems={
+                              writable
+                                ? [
+                                    {
+                                      label: 'Transfer sub-group',
+                                      onClick: () => void openEditEmail(r),
+                                    },
+                                  ]
+                                : []
+                            }
                             viewDisabled={!canReveal}
                             updateDisabled={!writable}
                             deleteDisabled={!writable}
@@ -1143,7 +1195,9 @@ export default function CredentialsPage() {
                 <p style={{ margin: '0.35rem 0 0', color: 'var(--muted)', fontSize: '0.9rem' }}>
                   {mainTab === 'wifi'
                     ? 'Choose company and location for this network'
-                    : `Company: ${COMPANY_TABS.find((t) => t.id === companyTab)?.label ?? companyTab}`}
+                    : isEditing
+                      ? 'Change sub-group to transfer this mailbox (password stays shared)'
+                      : 'Choose sub-group and location for this mailbox'}
                 </p>
               </div>
               <button type="button" className="btn btn-soft" onClick={closeModal}>
@@ -1155,6 +1209,35 @@ export default function CredentialsPage() {
               <div className="form-grid">
                 {mainTab === 'emails' ? (
                   <>
+                    <select
+                      className="select"
+                      required
+                      value={form.company_code}
+                      onChange={(e) => {
+                        const next = e.target.value as CompanyTab;
+                        const nextCompany = companies.find((c) => c.code === next);
+                        const nextLocs = nextCompany
+                          ? locations.filter((l) => Number(l.company_id) === nextCompany.id)
+                          : [];
+                        const keepLoc = nextLocs.some((l) => String(l.id) === form.location_id);
+                        setForm({
+                          ...form,
+                          company_code: next,
+                          location_id: keepLoc
+                            ? form.location_id
+                            : nextLocs[0]
+                              ? String(nextLocs[0].id)
+                              : '',
+                        });
+                      }}
+                      aria-label="Sub-group"
+                    >
+                      {COMPANY_TABS.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       className="input"
                       required
@@ -1162,7 +1245,7 @@ export default function CredentialsPage() {
                       value={form.username}
                       onChange={(e) => setForm({ ...form, username: e.target.value })}
                     />
-                    {isOtherTab ? (
+                    {formIsOther ? (
                       <input
                         className="input"
                         required
@@ -1192,7 +1275,7 @@ export default function CredentialsPage() {
                       onChange={(e) => setForm({ ...form, location_id: e.target.value })}
                     >
                       <option value="">Select location</option>
-                      {companyLocations.map((l) => (
+                      {formLocations.map((l) => (
                         <option key={l.id} value={l.id}>
                           {l.name}{l.city ? ` (${l.city})` : ''}
                         </option>

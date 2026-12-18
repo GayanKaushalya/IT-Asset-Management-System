@@ -7,6 +7,7 @@ namespace Indra\Itam\Controllers;
 use Indra\Itam\Http\Request;
 use Indra\Itam\Http\Response;
 use Indra\Itam\Services\CredentialEncryptionService;
+use Indra\Itam\Services\SystemAuditService;
 use Indra\Itam\Support\Auth;
 use PDO;
 use Throwable;
@@ -419,6 +420,151 @@ final class EmailAccountController
             'message' => $password !== ''
                 ? 'Email user updated. Password synced for all profiles on this mailbox.'
                 : 'Email user updated.',
+        ]);
+    }
+
+    /**
+     * POST /api/email-accounts/{id}/transfer
+     * Move a mailbox (and all linked user profiles) to another sub-group/company.
+     */
+    public function transfer(Request $request, array $user, array $params): void
+    {
+        $account = $this->findAccount($params['id'] ?? '');
+        if ($account === null) {
+            Response::error('Email account not found', 404);
+            return;
+        }
+
+        $sourceCompanyId = (int) $account['company_id'];
+        $targetCompanyId = (int) $request->input('company_id', 0);
+        $locationId = (int) $request->input('location_id', 0);
+
+        if ($targetCompanyId < 1 || $locationId < 1) {
+            Response::error('Target company and location are required', 422);
+            return;
+        }
+
+        $this->assertEmailVaultAccess($user, $sourceCompanyId);
+        $this->assertEmailVaultAccess($user, $targetCompanyId);
+
+        if (! $this->locationBelongsToCompany($locationId, $targetCompanyId)) {
+            Response::error('Location does not belong to the target company', 422);
+            return;
+        }
+
+        $emailAddress = strtolower(trim((string) $account['email_address']));
+        $sourceId = (int) $account['id'];
+        $merged = false;
+        $finalAccountId = $sourceId;
+
+        try {
+            $this->pdo->beginTransaction();
+
+            if ($targetCompanyId === $sourceCompanyId) {
+                // Same sub-group — only remapping location for all profiles on this mailbox.
+                $this->pdo->prepare(
+                    'UPDATE email_account_users
+                     SET location_id = :location_id, updated_at = NOW()
+                     WHERE email_account_id = :eid AND is_active = TRUE'
+                )->execute([
+                    'location_id' => $locationId,
+                    'eid' => $sourceId,
+                ]);
+            } else {
+                $conflict = $this->findByEmail($targetCompanyId, $emailAddress);
+                if ($conflict !== null && (int) $conflict['id'] !== $sourceId) {
+                    // Mailbox already exists under target — merge profiles onto it.
+                    $finalAccountId = (int) $conflict['id'];
+                    $merged = true;
+                    $this->pdo->prepare(
+                        'UPDATE email_account_users
+                         SET email_account_id = :target,
+                             location_id = :location_id,
+                             updated_at = NOW()
+                         WHERE email_account_id = :source AND is_active = TRUE'
+                    )->execute([
+                        'target' => $finalAccountId,
+                        'location_id' => $locationId,
+                        'source' => $sourceId,
+                    ]);
+                    $this->pdo->prepare(
+                        'UPDATE email_accounts
+                         SET is_active = FALSE, updated_by = :uid, updated_at = NOW()
+                         WHERE id = :id'
+                    )->execute([
+                        'uid' => $user['id'] ?? null,
+                        'id' => $sourceId,
+                    ]);
+                    // Prefer keeping a password on the surviving mailbox if target was empty.
+                    if (
+                        trim((string) ($conflict['password_ciphertext'] ?? '')) === ''
+                        && trim((string) ($account['password_ciphertext'] ?? '')) !== ''
+                    ) {
+                        $this->pdo->prepare(
+                            'UPDATE email_accounts
+                             SET password_ciphertext = :cipher, updated_by = :uid, updated_at = NOW()
+                             WHERE id = :id'
+                        )->execute([
+                            'cipher' => $account['password_ciphertext'],
+                            'uid' => $user['id'] ?? null,
+                            'id' => $finalAccountId,
+                        ]);
+                    }
+                } else {
+                    $this->pdo->prepare(
+                        'UPDATE email_accounts
+                         SET company_id = :company_id, updated_by = :uid, updated_at = NOW()
+                         WHERE id = :id'
+                    )->execute([
+                        'company_id' => $targetCompanyId,
+                        'uid' => $user['id'] ?? null,
+                        'id' => $sourceId,
+                    ]);
+                    $this->pdo->prepare(
+                        'UPDATE email_account_users
+                         SET location_id = :location_id, updated_at = NOW()
+                         WHERE email_account_id = :eid AND is_active = TRUE'
+                    )->execute([
+                        'location_id' => $locationId,
+                        'eid' => $sourceId,
+                    ]);
+                }
+            }
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            Response::error('Unable to transfer email account: ' . $e->getMessage(), 500);
+            return;
+        }
+
+        (new SystemAuditService($this->pdo))->log(
+            isset($user['id']) ? (int) $user['id'] : null,
+            'email_account.transfer',
+            $request,
+            null,
+            [
+                'email_account_id' => $sourceId,
+                'final_email_account_id' => $finalAccountId,
+                'email_address' => $emailAddress,
+                'from_company_id' => $sourceCompanyId,
+                'to_company_id' => $targetCompanyId,
+                'location_id' => $locationId,
+                'merged' => $merged,
+            ]
+        );
+
+        Response::json([
+            'message' => $merged
+                ? 'Email transferred and merged with an existing mailbox in the target sub-group.'
+                : 'Email transferred to the selected sub-group.',
+            'data' => [
+                'email_account_id' => $finalAccountId,
+                'company_id' => $targetCompanyId,
+                'merged' => $merged,
+            ],
         ]);
     }
 
