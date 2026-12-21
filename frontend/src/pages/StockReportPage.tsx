@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import BufferStockPanel from './BufferStockPanel';
 import PageHeader, { LiveRepositoryBadge } from '../components/ui/PageHeader';
 import StatusBadge, { assetStatusLabel } from '../components/ui/StatusBadge';
 import AssetIcon from '../components/ui/AssetIcon';
@@ -99,8 +100,21 @@ function formatPackagePrice(v: unknown): string {
   return `LKR ${n.toLocaleString('en-LK')}`;
 }
 
+type StockView = 'stock' | 'buffer';
+
 export default function StockReportPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: StockView = searchParams.get('tab') === 'buffer' ? 'buffer' : 'stock';
+  const showStock = view === 'stock';
+
+  function setView(next: StockView) {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'buffer') params.set('tab', 'buffer');
+    else params.delete('tab');
+    setSearchParams(params, { replace: true });
+  }
+
   const [companies, setCompanies] = useState<MetaCompany[]>([]);
   const [locations, setLocations] = useState<MetaLocation[]>([]);
   const [company, setCompany] = useState<CompanyTab>('IT');
@@ -160,7 +174,7 @@ export default function StockReportPage() {
   }, [companyLocations, locationId]);
 
   const load = useCallback(async () => {
-    if (!locationReady) {
+    if (!locationReady || view !== 'stock') {
       setLoading(false);
       return;
     }
@@ -191,7 +205,7 @@ export default function StockReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [company, locationId, locationReady, statusFilter, stockKind]);
+  }, [company, locationId, locationReady, statusFilter, stockKind, view]);
 
   useEffect(() => {
     void load();
@@ -311,8 +325,33 @@ export default function StockReportPage() {
           eyebrow="Reports"
           title="Stock Report"
           badge={<LiveRepositoryBadge />}
-          subtitle="All available assets (new and old), including IT Department custody. Previous holder shows who returned the asset to IT. Click a row to open the view tab."
+          subtitle={
+            showStock
+              ? 'All available assets (new and old), including IT Department custody. Previous holder shows who returned the asset to IT. Click a row to open the view tab.'
+              : 'Spare PCs, keyboards, mice and other peripherals kept in reserve for each sub-group.'
+          }
         />
+
+        <div className="tabs-secondary" style={{ marginBottom: '0.85rem' }} role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showStock}
+            className={`tab-btn${showStock ? ' active' : ''}`}
+            onClick={() => setView('stock')}
+          >
+            Stock report
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showStock}
+            className={`tab-btn${!showStock ? ' active' : ''}`}
+            onClick={() => setView('buffer')}
+          >
+            Buffer stock
+          </button>
+        </div>
 
         <div className="tabs-secondary company-tabs-row" style={{ marginBottom: '0.85rem' }}>
           {COMPANY_TABS.map((tab) => (
@@ -330,6 +369,7 @@ export default function StockReportPage() {
           ))}
         </div>
 
+        {showStock ? (
         <section className="card asset-filter-panel" style={{ marginBottom: '1rem' }}>
           <div
             className="asset-filter-grid"
@@ -409,12 +449,21 @@ export default function StockReportPage() {
             </button>
           </div>
         </section>
+        ) : null}
       </div>
 
-      {loading ? <LoadingSkeleton rows={6} /> : null}
-      {error ? <ErrorState description={error} onRetry={() => void load()} /> : null}
+      {!showStock ? (
+        <BufferStockPanel
+          company={company}
+          companies={companies}
+          locations={companyLocations}
+        />
+      ) : null}
 
-      {!loading && !error ? (
+      {showStock && loading ? <LoadingSkeleton rows={6} /> : null}
+      {showStock && error ? <ErrorState description={error} onRetry={() => void load()} /> : null}
+
+      {showStock && !loading && !error ? (
         <>
           <section className="branch-stat-row no-print" aria-label="Stock counts">
             {CATEGORY_CARDS.map((card) => {

@@ -20,6 +20,7 @@ use Indra\Itam\Controllers\MetaController;
 use Indra\Itam\Controllers\NotificationController;
 use Indra\Itam\Controllers\PeripheralController;
 use Indra\Itam\Controllers\PcKitController;
+use Indra\Itam\Controllers\BufferStockController;
 use Indra\Itam\Controllers\ReportController;
 use Indra\Itam\Controllers\UserController;
 use Indra\Itam\Database\Connection;
@@ -77,6 +78,7 @@ $agreements = new AgreementController($pdo);
 $expenditures = new ExpenditureController($pdo);
 $reports = new ReportController($pdo);
 $disposals = new DisposeController($pdo);
+$bufferStock = new BufferStockController($pdo);
 $cctv = new CctvController($pdo, $makeVault);
 $notifications = new NotificationController($pdo);
 $backups = new BackupController(
@@ -437,6 +439,33 @@ $router->add('GET', '/api/reports/branch-assets/items', $authed(static function 
 }));
 $router->add('GET', '/api/reports/stock', $authed(static function (Request $req, array $user) use ($reports): void {
     $reports->stock($req, $user);
+}));
+$router->add('GET', '/api/buffer-stock', $authed(static function (Request $req, array $user) use ($bufferStock): void {
+    $bufferStock->index($req, $user);
+}));
+$router->add('POST', '/api/buffer-stock', $authed(static function (Request $req, array $user) use ($bufferStock): void {
+    $bufferStock->store($req, $user);
+}));
+$router->add('POST', '/api/buffer-stock/{id}/adjust', $authed(static function (Request $req, array $user, array $params) use ($bufferStock): void {
+    if (! ctype_digit((string) ($params['id'] ?? ''))) {
+        Response::error('Not found', 404);
+        return;
+    }
+    $bufferStock->adjust($req, $user, $params);
+}));
+$router->add('PUT', '/api/buffer-stock/{id}', $authed(static function (Request $req, array $user, array $params) use ($bufferStock): void {
+    if (! ctype_digit((string) ($params['id'] ?? ''))) {
+        Response::error('Not found', 404);
+        return;
+    }
+    $bufferStock->update($req, $user, $params);
+}));
+$router->add('DELETE', '/api/buffer-stock/{id}', $authed(static function (Request $req, array $user, array $params) use ($bufferStock): void {
+    if (! ctype_digit((string) ($params['id'] ?? ''))) {
+        Response::error('Not found', 404);
+        return;
+    }
+    $bufferStock->destroy($req, $user, $params);
 }));
 $router->add('GET', '/api/reports/disposals', $authed(static function (Request $req, array $user) use ($disposals): void {
     $disposals->index($req, $user);
