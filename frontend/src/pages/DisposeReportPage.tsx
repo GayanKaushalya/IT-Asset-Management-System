@@ -111,8 +111,8 @@ function catLabel(c: string): string {
 }
 
 function reasonTypeLabel(r: string | null | undefined, isReplacement?: boolean): string {
-  if (isReplacement || r === 'hardware_replaced') return 'PC replaced';
-  if (r === 'replaced') return 'Replaced';
+  if (r === 'hardware_replaced') return 'PC replaced';
+  if (r === 'replaced' || isReplacement) return 'Replaced';
   if (r === 'scrap') return 'Scrap';
   if (r === 'upgrade') return 'Upgrade';
   if (r === 'disposed') return 'Disposed';
@@ -339,7 +339,7 @@ export default function DisposeReportPage() {
         eyebrow="Reports"
         title="Dispose Asset Report"
         badge={<LiveRepositoryBadge />}
-        subtitle="Disposed assets and PC hardware replacements (reason + old specs)"
+        subtitle="Disposed assets, PC replacements, and kit parts (monitor, SSD, keyboard…). Manual rows can be edited or deleted."
         actions={
           canEdit ? (
             <button type="button" className="btn btn-primary" onClick={openCreate}>
@@ -742,7 +742,10 @@ export default function DisposeReportPage() {
         <p style={{ margin: 0, color: 'var(--muted)', lineHeight: 1.5 }}>
           Remove {confirmDelete?.asset_tag || 'this record'} from the Dispose Asset Report.
         </p>
-        {confirmDelete && !confirmDelete.is_replacement && confirmDelete.asset_id ? (
+        {confirmDelete &&
+        !confirmDelete.is_replacement &&
+        confirmDelete.asset_id &&
+        !confirmDelete.old_specs?.kit_component_id ? (
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.85rem' }}>
             <input
               type="checkbox"

@@ -85,6 +85,7 @@ final class DisposeController
         $this->ensureTable();
         $this->backfillDisposedAssets($user);
         $this->backfillPcReplacements();
+        $this->backfillKitDisposals();
 
         $company = strtoupper(trim((string) $request->input('company', '')));
         if ($company === 'ITL') {
@@ -390,8 +391,14 @@ final class DisposeController
         }
 
         $restore = filter_var($request->input('restore_asset', false), FILTER_VALIDATE_BOOLEAN);
+        $oldSpecs = $existing['old_specs'] ?? null;
+        if (is_string($oldSpecs)) {
+            $oldSpecs = json_decode($oldSpecs, true);
+        }
+        $isKitPart = is_array($oldSpecs) && ! empty($oldSpecs['kit_component_id']);
         if (
             $restore
+            && ! $isKitPart
             && ! empty($existing['asset_id'])
             && ! empty($existing['asset_category'])
             && empty($existing['is_replacement'])
@@ -566,6 +573,170 @@ final class DisposeController
             'created_by' => $uid,
             'updated_by' => $uid,
         ]);
+    }
+
+    /**
+     * PC kit replace / dispose — the parent PC stays in service.
+     *
+     * @param array<string, mixed> $pc
+     * @param array<string, mixed> $oldKit
+     * @param array<string, mixed>|null $newKit
+     * @param array<string, mixed> $user
+     */
+    public function recordKitComponent(
+        array $pc,
+        array $oldKit,
+        ?array $newKit,
+        string $disposition,
+        string $reason,
+        array $user,
+    ): void {
+        try {
+            $this->ensureTable();
+        } catch (\Throwable) {
+            return;
+        }
+
+        $kitId = (int) ($oldKit['id'] ?? 0);
+        if ($kitId < 1) {
+            return;
+        }
+        if ($this->kitDisposalExists($kitId)) {
+            return;
+        }
+
+        $kind = strtolower(trim((string) ($oldKit['component_kind'] ?? 'part')));
+        $kindLabel = $this->kitKindLabel($kind);
+        $isReplace = $disposition === 'replaced';
+        $tag = trim((string) ($pc['asset_tag'] ?? ''));
+        $holder = trim((string) ($pc['pc_name'] ?? $pc['allocated_person'] ?? ''));
+        $brand = trim((string) ($oldKit['brand'] ?? ''));
+        $model = trim((string) ($oldKit['model'] ?? ''));
+        if ($model === '') {
+            $model = $kindLabel;
+        } elseif (! str_contains(strtolower($model), strtolower($kindLabel))) {
+            $model = $kindLabel . ' · ' . $model;
+        }
+        $why = trim($reason);
+        $notes = $kindLabel . ($isReplace ? ' replaced' : ' disposed')
+            . ($tag !== '' ? ' on ' . $tag : '')
+            . ($why !== '' ? ' — ' . $why : '');
+
+        $oldSpecs = [
+            'kit_component_id' => $kitId,
+            'component_kind' => $kind,
+            'brand' => $oldKit['brand'] ?? null,
+            'model' => $oldKit['model'] ?? null,
+            'serial_number' => $oldKit['serial_number'] ?? null,
+            'capacity_gb' => $oldKit['capacity_gb'] ?? null,
+        ];
+        $newSpecs = $newKit === null ? null : [
+            'component_kind' => $kind,
+            'brand' => $newKit['brand'] ?? null,
+            'model' => $newKit['model'] ?? null,
+            'serial_number' => $newKit['serial_number'] ?? null,
+            'capacity_gb' => $newKit['capacity_gb'] ?? null,
+        ];
+
+        $uid = isset($user['id']) ? (int) $user['id'] : null;
+        $this->pdo->prepare(
+            'INSERT INTO asset_disposals
+                (company_id, location_id, asset_category, asset_id, asset_tag, brand, model, serial_number,
+                 previous_holder, dispose_reason, dispose_notes, disposed_on, is_replacement,
+                 replaced_by_asset_tag, old_specs, new_specs, created_by, updated_by)
+             VALUES
+                (:company_id, :location_id, \'pc\', :asset_id, :asset_tag, :brand, :model, :serial_number,
+                 :previous_holder, :dispose_reason, :dispose_notes, CURRENT_DATE, :is_replacement,
+                 :replaced_by_asset_tag, CAST(:old_specs AS jsonb), CAST(:new_specs AS jsonb), :created_by, :updated_by)'
+        )->execute([
+            'company_id' => ((int) ($pc['company_id'] ?? 0)) ?: null,
+            'location_id' => ((int) ($pc['location_id'] ?? 0)) ?: null,
+            'asset_id' => ((int) ($pc['id'] ?? 0)) ?: null,
+            'asset_tag' => $tag !== '' ? $tag : null,
+            'brand' => $brand !== '' ? $brand : $kindLabel,
+            'model' => $model,
+            'serial_number' => trim((string) ($oldKit['serial_number'] ?? '')) ?: null,
+            'previous_holder' => $holder !== '' ? $holder : null,
+            'dispose_reason' => $isReplace ? 'replaced' : 'disposed',
+            'dispose_notes' => $notes,
+            'is_replacement' => $isReplace ? 1 : 0,
+            'replaced_by_asset_tag' => $isReplace && $tag !== '' ? $tag : null,
+            'old_specs' => json_encode($oldSpecs, JSON_UNESCAPED_UNICODE),
+            'new_specs' => $newSpecs !== null ? json_encode($newSpecs, JSON_UNESCAPED_UNICODE) : null,
+            'created_by' => $uid,
+            'updated_by' => $uid,
+        ]);
+    }
+
+    /** Import kit parts that were replaced or disposed before this hook existed. */
+    public function backfillKitDisposals(): int
+    {
+        try {
+            $this->ensureTable();
+            $this->pdo->query('SELECT 1 FROM pc_kit_components LIMIT 1');
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        try {
+            $rows = $this->pdo->query(
+                "SELECT k.*, p.company_id, p.location_id, p.asset_tag, p.pc_name
+                 FROM pc_kit_components k
+                 JOIN pcs p ON p.id = k.pc_id
+                 WHERE k.is_current = FALSE
+                   AND k.disposition IN ('replaced', 'disposed')
+                 ORDER BY k.id ASC"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        $n = 0;
+        foreach ($rows as $kit) {
+            $kitId = (int) ($kit['id'] ?? 0);
+            if ($kitId < 1 || $this->kitDisposalExists($kitId)) {
+                continue;
+            }
+            $pc = [
+                'id' => (int) $kit['pc_id'],
+                'company_id' => $kit['company_id'],
+                'location_id' => $kit['location_id'],
+                'asset_tag' => $kit['asset_tag'],
+                'pc_name' => $kit['pc_name'],
+            ];
+            $disposition = strtolower((string) ($kit['disposition'] ?? 'replaced'));
+            $reason = trim((string) ($kit['replace_reason'] ?? '')) ?: ($disposition === 'disposed' ? 'Disposed' : 'Replaced');
+            $this->recordKitComponent($pc, $kit, null, $disposition, $reason, ['id' => $kit['replaced_by'] ?? null]);
+            $n++;
+        }
+        return $n;
+    }
+
+    private function kitDisposalExists(int $kitId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT 1 FROM asset_disposals
+             WHERE old_specs IS NOT NULL
+               AND old_specs->>'kit_component_id' = :kid
+             LIMIT 1"
+        );
+        $stmt->execute(['kid' => (string) $kitId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    private function kitKindLabel(string $kind): string
+    {
+        return match ($kind) {
+            'ssd' => 'SSD',
+            'hdd' => 'HDD',
+            'mouse' => 'Mouse',
+            'keyboard' => 'Keyboard',
+            'ups' => 'UPS',
+            'monitor' => 'Monitor',
+            'power_cable' => 'Power cable',
+            'vga_cable' => 'VGA cable',
+            default => $kind !== '' ? ucwords(str_replace('_', ' ', $kind)) : 'Kit part',
+        };
     }
 
     /**

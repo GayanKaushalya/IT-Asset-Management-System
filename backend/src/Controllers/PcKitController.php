@@ -92,6 +92,10 @@ final class PcKitController
         $uid = (int) ($user['id'] ?? 0) ?: null;
         $reason = $this->nullStr($request->input('replace_reason', $request->input('reason', null)));
         $existing = $this->findCurrent((int) $id, $payload['component_kind']);
+        if ($existing !== null && ($reason === null || $reason === '')) {
+            Response::error('Replace reason is required', 422);
+            return;
+        }
         $newId = 0;
 
         $this->pdo->beginTransaction();
@@ -149,6 +153,22 @@ final class PcKitController
             $this->pdo->rollBack();
             Response::error('Could not save kit component: ' . $e->getMessage(), 500);
             return;
+        }
+
+        if ($existing !== null) {
+            try {
+                $newRow = $this->findById($newId) ?? $payload;
+                (new DisposeController($this->pdo))->recordKitComponent(
+                    $pc,
+                    $existing,
+                    is_array($newRow) ? $newRow : $payload,
+                    'replaced',
+                    (string) $reason,
+                    $user,
+                );
+            } catch (\Throwable) {
+                // Kit save succeeded; report sync is best-effort
+            }
         }
 
         $row = $this->findById($newId);
@@ -221,6 +241,21 @@ final class PcKitController
             return;
         }
 
+        if ($disposition === 'disposed') {
+            try {
+                (new DisposeController($this->pdo))->recordKitComponent(
+                    $pc,
+                    $row,
+                    null,
+                    'disposed',
+                    $reason,
+                    $user,
+                );
+            } catch (\Throwable) {
+                // Kit retire succeeded; report sync is best-effort
+            }
+        }
+
         Response::json([
             'message' => $disposition === 'disposed' ? 'Component disposed' : 'Component removed from kit',
         ]);
@@ -230,7 +265,8 @@ final class PcKitController
     private function findPc(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, company_id, monitor_brand, has_power_cable, has_vga_cable,
+            'SELECT id, company_id, location_id, asset_tag, pc_name,
+                    monitor_brand, has_power_cable, has_vga_cable,
                     has_keyboard, has_mouse, has_ups, ups_brand, ups_model,
                     ups_purchase_date, ups_warranty_period, ups_warranty_expires_on,
                     hdd_gb, ssd_gb

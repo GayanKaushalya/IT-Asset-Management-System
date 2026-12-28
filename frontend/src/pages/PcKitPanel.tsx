@@ -158,6 +158,10 @@ export default function PcKitPanel({ pcId, canManage, refreshKey = 0, onChanged 
         return;
       }
     }
+    if (replacing && !form.replace_reason.trim()) {
+      toast.error('Replace reason is required — it appears on the Dispose Asset Report');
+      return;
+    }
     setSaving(true);
     try {
       await api(`/api/assets/pc/${pcId}/kit`, {
@@ -195,7 +199,7 @@ export default function PcKitPanel({ pcId, canManage, refreshKey = 0, onChanged 
     const ok =
       disposition === 'disposed'
         ? window.confirm(
-            `Dispose ${label}? It will leave the PC kit and appear as disposed in Lifecycle.`,
+            `Dispose ${label}? It will leave the PC kit and appear on the Dispose Asset Report.`,
           )
         : window.confirm(`Remove ${label} from this PC kit?`);
     if (!ok) return;
@@ -223,7 +227,7 @@ export default function PcKitPanel({ pcId, canManage, refreshKey = 0, onChanged 
       <div className="pc-kit-head">
         <div>
           <h4>Current kit</h4>
-          <p>Assign SSD, mouse, keyboard, UPS and other parts. Replacements stay in the change log below.</p>
+          <p>Assign SSD, mouse, keyboard, UPS and other parts. Replaced or disposed parts are listed on the Dispose Asset Report.</p>
         </div>
         {canManage ? (
           <button type="button" className="btn btn-primary" onClick={() => openAssign()}>
@@ -389,7 +393,7 @@ export default function PcKitPanel({ pcId, canManage, refreshKey = 0, onChanged 
         eyebrow="PC kit"
         subtitle={
           replacing
-            ? 'The current part moves to the change log. Enter the new part details below.'
+            ? 'The current part is sent to the Dispose Asset Report. Enter the new part details below.'
             : 'Link a new SSD, mouse, keyboard, UPS, or cable to this PC.'
         }
         onClose={() => {
@@ -518,12 +522,13 @@ export default function PcKitPanel({ pcId, canManage, refreshKey = 0, onChanged 
           </label>
           {replacing ? (
             <label className="span-2">
-              <span>Replace reason</span>
+              <span>Replace reason *</span>
               <input
                 className="input"
+                required
                 value={form.replace_reason}
                 onChange={(e) => setForm((f) => ({ ...f, replace_reason: e.target.value }))}
-                placeholder="e.g. Failed SSD, upgraded to 1TB"
+                placeholder="e.g. Display issue, failed SSD, upgraded to 1TB"
               />
             </label>
           ) : null}
