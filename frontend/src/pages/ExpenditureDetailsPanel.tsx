@@ -6,7 +6,6 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyS
 import { Modal } from '../components/ui/Modal';
 import PaginationBar from '../components/ui/PaginationBar';
 import { useToast } from '../components/ui/Toast';
-import { DATE_INPUT_MIN as DATE_MIN } from '../lib/dateInput';
 import { api, downloadAuthenticated } from '../services/client';
 import { getOrgMeta, type MetaCompany, type MetaDepartment, type MetaLocation } from '../services/metaCache';
 import { formatLkr } from './expenditureTypes';
@@ -138,7 +137,8 @@ const CATEGORY_OPTS = [
 ];
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function yearStartIso(): string {
@@ -211,7 +211,7 @@ export default function ExpenditureDetailsPanel() {
   const [locations, setLocations] = useState<MetaLocation[]>([]);
   const [departments, setDepartments] = useState<MetaDepartment[]>([]);
 
-  const [fromDate, setFromDate] = useState(DATE_MIN);
+  const [fromDate, setFromDate] = useState(yearStartIso);
   const [toDate, setToDate] = useState(todayIso);
   const [company, setCompany] = useState('ALL');
   const [locationId, setLocationId] = useState('');
@@ -524,11 +524,11 @@ export default function ExpenditureDetailsPanel() {
         <div className="exp2-filters-row">
           <label className="exp2-field">
             <span>From date</span>
-            <input className="input" type="date" min={DATE_MIN} value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} />
+            <input className="input" type="date" min={yearStartIso()} value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} />
           </label>
           <label className="exp2-field">
             <span>To date</span>
-            <input className="input" type="date" min={DATE_MIN} value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} />
+            <input className="input" type="date" min={yearStartIso()} value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} />
           </label>
           {hasGlobalAccess(user) ? (
             <label className="exp2-field">
@@ -833,7 +833,7 @@ export default function ExpenditureDetailsPanel() {
               {canEdit && (detail.balance_lkr ?? 0) > 0 ? (
                 <form className="expd-pay-form" onSubmit={(e) => void submitPayment(e)}>
                   <label>Amount<input className="input" type="number" min="0.01" step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required /></label>
-                  <label>Payment date<input className="input" type="date" min={DATE_MIN} value={payDate} onChange={(e) => setPayDate(e.target.value)} required /></label>
+                  <label>Payment date<input className="input" type="date" min={yearStartIso()} value={payDate} onChange={(e) => setPayDate(e.target.value)} required /></label>
                   <label>Reference<input className="input" value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
                   <label>Cheque no.<input className="input" value={payCheque} onChange={(e) => setPayCheque(e.target.value)} /></label>
                   <label>Remarks<input className="input" value={payRemarks} onChange={(e) => setPayRemarks(e.target.value)} /></label>
@@ -914,7 +914,7 @@ export default function ExpenditureDetailsPanel() {
         }
       >
         <form id="expd-form" className="expd-form" onSubmit={(e) => void saveForm(e)}>
-          <label>Date<input className="input" type="date" min={DATE_MIN} required value={form.expense_date} onChange={(e) => setForm({ ...form, expense_date: e.target.value })} /></label>
+          <label>Date<input className="input" type="date" min={yearStartIso()} required value={form.expense_date} onChange={(e) => setForm({ ...form, expense_date: e.target.value })} /></label>
           <label>Company
             <select className="select" required value={form.company_id} onChange={(e) => setForm({ ...form, company_id: e.target.value, location_id: '', department_id: '' })}>
               <option value="">Select company</option>
@@ -949,7 +949,7 @@ export default function ExpenditureDetailsPanel() {
             </select>
           </label>
           {form.payment_status !== 'pending' ? (
-            <label>Payment date<input className="input" type="date" min={DATE_MIN} required={form.payment_status === 'paid'} value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} /></label>
+            <label>Payment date<input className="input" type="date" min={yearStartIso()} required={form.payment_status === 'paid'} value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} /></label>
           ) : null}
           <label>Payment reference<input className="input" value={form.payment_reference} onChange={(e) => setForm({ ...form, payment_reference: e.target.value })} /></label>
           <label>Cheque number<input className="input" value={form.cheque_no} onChange={(e) => setForm({ ...form, cheque_no: e.target.value })} /></label>

@@ -450,6 +450,7 @@ final class ExpenditureDetailsController
             return;
         }
         $this->ready();
+        $this->maybeBackfill();
         [$where, $params, $filterCompanyId] = $this->buildFilters($request, $user);
         $sql = $this->headerSelect() . ' WHERE ' . $where . ' ORDER BY e.expense_date DESC, e.id DESC';
         $stmt = $this->pdo->prepare($sql);
@@ -515,17 +516,36 @@ final class ExpenditureDetailsController
 
     private function maybeBackfill(): void
     {
-        $sql = "SELECT
-                    (SELECT COUNT(*) FROM laptops WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> '')
-                  + (SELECT COUNT(*) FROM mobile_phones WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> '')
-                  + (SELECT COUNT(*) FROM pcs WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> '')
-                  + (SELECT COUNT(*) FROM printers WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> '')
-                  + (SELECT COUNT(*) FROM other_assets WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> '')
-                  AS invoiced,
-                    (SELECT COUNT(*) FROM it_expenditure_asset_links) AS linked";
         try {
-            $row = $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
-            if ((int) ($row['invoiced'] ?? 0) <= (int) ($row['linked'] ?? 0)) {
+            $this->sync->purgePriorYearAssetInvoices();
+        } catch (\Throwable) {
+            // Listing still works if last-year cleanup cannot complete
+        }
+
+        $yearStart = $this->sync->yearStart();
+        $invoiced = 0;
+        foreach (self::ASSET_TABLES as $table) {
+            try {
+                $stmt = $this->pdo->prepare(
+                    "SELECT COUNT(*) FROM {$table}
+                     WHERE invoice_no IS NOT NULL AND btrim(invoice_no) <> ''
+                       AND (
+                            (purchase_date IS NOT NULL AND purchase_date >= :year_start)
+                         OR (purchase_date IS NULL AND created_at >= :year_start_created)
+                       )"
+                );
+                $stmt->execute([
+                    'year_start' => $yearStart,
+                    'year_start_created' => $yearStart,
+                ]);
+                $invoiced += (int) $stmt->fetchColumn();
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+        try {
+            $linked = (int) $this->pdo->query('SELECT COUNT(*) FROM it_expenditure_asset_links')->fetchColumn();
+            if ($invoiced <= $linked) {
                 return;
             }
         } catch (\Throwable) {
@@ -620,12 +640,14 @@ final class ExpenditureDetailsController
             }
         }
 
+        $yearStart = $this->sync->yearStart();
         $from = trim((string) $request->input('from_date', $request->input('from', '')));
         $to = trim((string) $request->input('to_date', $request->input('to', '')));
-        if ($from !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
-            $where[] = 'e.expense_date >= :from_date';
-            $params['from_date'] = $from;
+        if ($from === '' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || $from < $yearStart) {
+            $from = $yearStart;
         }
+        $where[] = 'e.expense_date >= :from_date';
+        $params['from_date'] = $from;
         if ($to !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
             $where[] = 'e.expense_date <= :to_date';
             $params['to_date'] = $to;
@@ -992,6 +1014,9 @@ final class ExpenditureDetailsController
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             return ['error' => 'Purchase date is required (YYYY-MM-DD)'];
         }
+        if ($date < $this->sync->yearStart()) {
+            return ['error' => 'Expenditure Details records purchases from this year only'];
+        }
         $invoice = trim((string) $request->input('invoice_no', $existing['invoice_no'] ?? ''));
         if ($invoice === '') {
             return ['error' => 'Invoice number is required'];
@@ -1134,8 +1159,9 @@ final class ExpenditureDetailsController
                 FROM it_expenditures e
                 LEFT JOIN suppliers s ON s.id = e.supplier_id
                 WHERE e.is_active = TRUE AND COALESCE(e.is_voided, FALSE) = FALSE
+                  AND e.expense_date >= :year_start
                   AND COALESCE(NULLIF(e.supplier_name, ''), s.name) IS NOT NULL";
-        $params = [];
+        $params = ['year_start' => $this->sync->yearStart()];
         if (! Auth::hasGlobalAccess($user)) {
             $sql .= ' AND e.company_id = :cid';
             $params['cid'] = (int) ($user['company_id'] ?? 0);

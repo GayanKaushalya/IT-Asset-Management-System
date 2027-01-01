@@ -579,7 +579,7 @@ final class ExpenditureController
             $companyId = (int) $request->input('company_id');
         }
 
-        $filter = 'e.is_active = TRUE AND e.is_voided = FALSE';
+        $filter = 'e.is_active = TRUE AND e.is_voided = FALSE AND ' . $this->excludeAutoAssetInvoices();
         $params = [];
         if ($companyId) {
             $filter .= ' AND e.company_id = :cid';
@@ -807,7 +807,7 @@ final class ExpenditureController
      */
     private function buildFilters(Request $request, array $user, bool $forReport): array
     {
-        $where = ['e.is_active = TRUE'];
+        $where = ['e.is_active = TRUE', $this->excludeAutoAssetInvoices()];
         $params = [];
 
         if (! Auth::hasGlobalAccess($user)) {
@@ -1782,6 +1782,20 @@ final class ExpenditureController
                 'note' => 'purchase_date (Acquired On) is the purchased date used as expense_date; purchase_amount_lkr is the unit price',
             ],
         ]);
+    }
+
+    /** Keep Overview on the original manual ledger; auto invoices live on Expenditure Details. */
+    private function excludeAutoAssetInvoices(): string
+    {
+        try {
+            $this->pdo->query('SELECT 1 FROM it_expenditure_invoice_meta LIMIT 1');
+        } catch (\Throwable) {
+            return 'TRUE';
+        }
+        return "NOT EXISTS (
+            SELECT 1 FROM it_expenditure_invoice_meta mx
+            WHERE mx.expenditure_id = e.id AND mx.source = 'asset'
+        )";
     }
 
     private function ensureTables(): void

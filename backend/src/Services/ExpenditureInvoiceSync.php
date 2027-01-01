@@ -185,6 +185,16 @@ final class ExpenditureInvoiceSync
         if ($invoice === '') {
             if ($existingLink !== null) {
                 $this->unlinkAsset($category, $assetId, (int) $existingLink['expenditure_id']);
+                $this->deleteOrphanAssetInvoice((int) $existingLink['expenditure_id']);
+            }
+            return;
+        }
+
+        // Invoice tracking is for this year's purchases only. Last-year assets stay on Overview.
+        if (! $this->isTrackedPurchase($asset)) {
+            if ($existingLink !== null) {
+                $this->unlinkAsset($category, $assetId, (int) $existingLink['expenditure_id']);
+                $this->deleteOrphanAssetInvoice((int) $existingLink['expenditure_id']);
             }
             return;
         }
@@ -306,15 +316,26 @@ final class ExpenditureInvoiceSync
     public function backfillFromInventory(): int
     {
         $this->ensureSchema();
+        $this->purgePriorYearAssetInvoices();
         $n = 0;
+        $yearStart = $this->yearStart();
         foreach (self::TABLES as $category => $table) {
             try {
-                $rows = $this->pdo->query(
+                $stmt = $this->pdo->prepare(
                     "SELECT a.*, s.name AS supplier_name
                      FROM {$table} a
                      LEFT JOIN suppliers s ON s.id = a.supplier_id
-                     WHERE a.invoice_no IS NOT NULL AND btrim(a.invoice_no) <> ''"
-                )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                     WHERE a.invoice_no IS NOT NULL AND btrim(a.invoice_no) <> ''
+                       AND (
+                            (a.purchase_date IS NOT NULL AND a.purchase_date >= :year_start)
+                         OR (a.purchase_date IS NULL AND a.created_at >= :year_start_created)
+                       )"
+                );
+                $stmt->execute([
+                    'year_start' => $yearStart,
+                    'year_start_created' => $yearStart,
+                ]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
             } catch (\Throwable) {
                 continue;
             }
@@ -328,6 +349,40 @@ final class ExpenditureInvoiceSync
             }
         }
         return $n;
+    }
+
+    /** Remove last-year auto invoices so Overview and Details stay on this year's purchases. */
+    public function purgePriorYearAssetInvoices(): int
+    {
+        $this->ensureSchema();
+        $yearStart = $this->yearStart();
+        try {
+            $rows = $this->pdo->query(
+                "SELECT e.id, e.expense_date
+                 FROM it_expenditures e
+                 JOIN it_expenditure_invoice_meta m ON m.expenditure_id = e.id
+                 WHERE m.source = 'asset'"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        $n = 0;
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id < 1 || $this->assetInvoiceBelongsToCurrentYear($id, (string) ($row['expense_date'] ?? ''), $yearStart)) {
+                continue;
+            }
+            if ($this->deleteAssetInvoice($id)) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    public function yearStart(): string
+    {
+        return date('Y') . '-01-01';
     }
 
     public function refreshPaidFromPayments(int $expenditureId): void
@@ -667,6 +722,99 @@ final class ExpenditureInvoiceSync
             return substr($s, 0, 10);
         }
         return date('Y-m-d');
+    }
+
+    /** @param array<string, mixed> $asset */
+    private function isTrackedPurchase(array $asset): bool
+    {
+        $yearStart = $this->yearStart();
+        $purchase = trim((string) ($asset['purchase_date'] ?? $asset['date'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $purchase)) {
+            return substr($purchase, 0, 10) >= $yearStart;
+        }
+        $created = trim((string) ($asset['created_at'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $created)) {
+            return substr($created, 0, 10) >= $yearStart;
+        }
+        // A new asset saved this year with no dates still belongs to this year.
+        return true;
+    }
+
+    private function assetInvoiceBelongsToCurrentYear(int $expenditureId, string $expenseDate, string $yearStart): bool
+    {
+        try {
+            $links = $this->pdo->prepare(
+                'SELECT asset_category, asset_id FROM it_expenditure_asset_links WHERE expenditure_id = :id'
+            );
+            $links->execute(['id' => $expenditureId]);
+            $rows = $links->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable) {
+            return substr($expenseDate, 0, 10) >= $yearStart;
+        }
+        if ($rows === []) {
+            return substr($expenseDate, 0, 10) >= $yearStart;
+        }
+        foreach ($rows as $link) {
+            $category = (string) ($link['asset_category'] ?? '');
+            $table = self::TABLES[$category] ?? '';
+            $assetId = (int) ($link['asset_id'] ?? 0);
+            if ($table === '' || $assetId < 1) {
+                continue;
+            }
+            try {
+                $stmt = $this->pdo->prepare("SELECT purchase_date, created_at FROM {$table} WHERE id = :id");
+                $stmt->execute(['id' => $assetId]);
+                $asset = $stmt->fetch(PDO::FETCH_ASSOC);
+            } catch (\Throwable) {
+                $asset = false;
+            }
+            if (is_array($asset) && $this->isTrackedPurchase($asset)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function deleteOrphanAssetInvoice(int $expenditureId): void
+    {
+        try {
+            $src = $this->pdo->prepare(
+                'SELECT COALESCE(source, \'manual\') FROM it_expenditure_invoice_meta WHERE expenditure_id = :id'
+            );
+            $src->execute(['id' => $expenditureId]);
+            if ((string) $src->fetchColumn() !== 'asset') {
+                return;
+            }
+            $cnt = $this->pdo->prepare(
+                'SELECT COUNT(*) FROM it_expenditure_asset_links WHERE expenditure_id = :id'
+            );
+            $cnt->execute(['id' => $expenditureId]);
+            if ((int) $cnt->fetchColumn() > 0) {
+                return;
+            }
+            $this->deleteAssetInvoice($expenditureId);
+        } catch (\Throwable) {
+            // Keep the header if cleanup cannot complete
+        }
+    }
+
+    private function deleteAssetInvoice(int $expenditureId): bool
+    {
+        try {
+            $this->pdo->prepare('DELETE FROM it_expenditures WHERE id = :id')->execute(['id' => $expenditureId]);
+            return true;
+        } catch (\Throwable) {
+            try {
+                $this->pdo->prepare(
+                    'UPDATE it_expenditures
+                     SET is_voided = TRUE, is_active = FALSE, updated_at = NOW()
+                     WHERE id = :id'
+                )->execute(['id' => $expenditureId]);
+                return true;
+            } catch (\Throwable) {
+                return false;
+            }
+        }
     }
 
     private function nextReference(): string
