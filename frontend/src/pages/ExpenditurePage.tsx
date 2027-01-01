@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { canManageAssets, hasGlobalAccess } from '../auth/permissions';
+import { canManageAssets, canViewExpenditure, hasGlobalAccess } from '../auth/permissions';
+import ExpenditureDetailsPanel from './ExpenditureDetailsPanel';
 import PageHeader from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
@@ -355,7 +356,10 @@ export default function ExpenditurePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canAddExpense = canManageAssets(user);
+  const canSeeDetails = canViewExpenditure(user);
+  const expTab = canSeeDetails && searchParams.get('tab') === 'details' ? 'details' : 'overview';
   const [companies, setCompanies] = useState<MetaCompany[]>([]);
   const [locations, setLocations] = useState<MetaLocation[]>([]);
   const [departments, setDepartments] = useState<MetaDepartment[]>([]);
@@ -862,9 +866,13 @@ export default function ExpenditurePage() {
       <PageHeader
         eyebrow="Finance & Procurement"
         title="IT Expenditure"
-        subtitle="Spend from all asset tabs (laptops, phones, PCs, other). Date = Acquired On; amount from Assets. Add manual expenses with company and department."
+        subtitle={
+          expTab === 'details'
+            ? 'Invoice register for IT purchases. Records are created automatically when an asset is saved with an invoice number.'
+            : 'Spend from all asset tabs (laptops, phones, PCs, other). Date = Acquired On; amount from Assets. Add manual expenses with company and department.'
+        }
         actions={
-          canAddExpense ? (
+          expTab === 'overview' && canAddExpense ? (
             <button type="button" className="btn btn-primary" onClick={openAddExpense}>
               Add Expense
             </button>
@@ -872,6 +880,27 @@ export default function ExpenditurePage() {
         }
       />
 
+      {canSeeDetails ? (
+        <div className="tabs-secondary" style={{ marginBottom: '0.85rem' }}>
+          <button
+            type="button"
+            className={`tab-btn${expTab === 'overview' ? ' active' : ''}`}
+            onClick={() => setSearchParams({})}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            className={`tab-btn${expTab === 'details' ? ' active' : ''}`}
+            onClick={() => setSearchParams({ tab: 'details' })}
+          >
+            Expenditure Details
+          </button>
+        </div>
+      ) : null}
+
+      {expTab === 'details' ? <ExpenditureDetailsPanel /> : (
+      <>
       {hasGlobalAccess(user) ? (
         <div className="tabs-secondary company-tabs-row" style={{ marginBottom: '0.85rem' }}>
           {COMPANY_TABS.map((tab) => (
@@ -1601,6 +1630,8 @@ export default function ExpenditurePage() {
           </div>
         </form>
       </Modal>
+      </>
+      )}
 
       <style>{`
         .exp2-filter-actions {

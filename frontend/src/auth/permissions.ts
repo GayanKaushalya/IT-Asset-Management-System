@@ -26,6 +26,11 @@ export function canManageAssets(user: AuthUser | null | undefined): boolean {
   return canWrite(user) && ['super_admin', 'it_admin', 'it_staff'].includes(roleOf(user));
 }
 
+/** Invoice register on IT Expenditure — same signed-in access as the existing page. */
+export function canViewExpenditure(user: AuthUser | null | undefined): boolean {
+  return !!user;
+}
+
 const CCTV_ROLES = ['super_admin', 'it_admin', 'it_staff', 'audit'];
 
 /** View CCTV module (IT roles + audit read-only). */

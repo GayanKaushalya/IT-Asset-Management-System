@@ -3325,6 +3325,192 @@ html[data-theme='dark'] .tab-btn.active {
   font-size: 0.78rem;
 }
 
+/* Expenditure Details tab */
+.expd-panel {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.expd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.expd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.expd-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.expd-kpi {
+  padding: 0.85rem 1rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.expd-kpi span {
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.expd-kpi strong {
+  font-size: 1.15rem;
+  color: var(--heading);
+}
+
+.expd-search {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.expd-presets {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.expd-report {
+  padding: 0.85rem 1rem 1rem;
+}
+
+.expd-report h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+}
+
+.expd-table {
+  width: 100%;
+}
+
+.expd-main-table th,
+.expd-main-table td {
+  white-space: nowrap;
+}
+
+.expd-main-table td:nth-child(4) {
+  white-space: normal;
+  min-width: 10rem;
+}
+
+.expd-invoice {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.expd-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.expd-row-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.expd-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem 0.85rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.expd-detail {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.expd-detail h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.expd-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.65rem 1rem;
+  margin: 0;
+}
+
+.expd-dl dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.15rem;
+}
+
+.expd-dl dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.expd-span {
+  grid-column: 1 / -1;
+}
+
+.expd-pay-form,
+.expd-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.65rem 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.expd-pay-form label,
+.expd-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.expd-check {
+  display: flex !important;
+  align-items: center;
+  gap: 0.45rem;
+  grid-column: 1 / -1;
+}
+
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+@media (max-width: 900px) {
+  .expd-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .expd-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Print: shell uses height:100% + overflow:hidden — unlock so multi-page PDF works */
 @media print {
   html,

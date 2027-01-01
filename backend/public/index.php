@@ -6,6 +6,7 @@ use Indra\Itam\Controllers\AgreementController;
 use Indra\Itam\Controllers\AssetAttachmentController;
 use Indra\Itam\Controllers\AssetController;
 use Indra\Itam\Controllers\ExpenditureController;
+use Indra\Itam\Controllers\ExpenditureDetailsController;
 use Indra\Itam\Controllers\AuditController;
 use Indra\Itam\Controllers\AuthController;
 use Indra\Itam\Controllers\BackupController;
@@ -76,6 +77,7 @@ $audit = new AuditController($pdo);
 $employees = new EmployeeController($pdo);
 $agreements = new AgreementController($pdo);
 $expenditures = new ExpenditureController($pdo);
+$expenditureDetails = new ExpenditureDetailsController($pdo);
 $reports = new ReportController($pdo);
 $disposals = new DisposeController($pdo);
 $bufferStock = new BufferStockController($pdo);
@@ -365,6 +367,26 @@ $router->add('POST', '/api/agreements/{id}/document', $authed(static function (R
 }));
 $router->add('GET', '/api/agreements/{id}/document', $authed(static function (Request $req, array $user, array $params) use ($agreements): void {
     $agreements->downloadDocument($req, $user, (string) ($params['id'] ?? ''));
+}));
+
+// Expenditure Details (invoice register) — static paths before {id}
+$router->add('GET', '/api/expenditure-details/export', $authed(static function (Request $req, array $user) use ($expenditureDetails): void {
+    $expenditureDetails->export($req, $user);
+}));
+$router->add('GET', '/api/expenditure-details', $authed(static function (Request $req, array $user) use ($expenditureDetails): void {
+    $expenditureDetails->index($req, $user);
+}));
+$router->add('POST', '/api/expenditure-details', $authed(static function (Request $req, array $user) use ($expenditureDetails): void {
+    $expenditureDetails->store($req, $user);
+}));
+$router->add('GET', '/api/expenditure-details/{id}', $authed(static function (Request $req, array $user, array $params) use ($expenditureDetails): void {
+    $expenditureDetails->show($req, $user, (string) ($params['id'] ?? ''));
+}));
+$router->add('PUT', '/api/expenditure-details/{id}', $authed(static function (Request $req, array $user, array $params) use ($expenditureDetails): void {
+    $expenditureDetails->update($req, $user, (string) ($params['id'] ?? ''));
+}));
+$router->add('POST', '/api/expenditure-details/{id}/payments', $authed(static function (Request $req, array $user, array $params) use ($expenditureDetails): void {
+    $expenditureDetails->addPayment($req, $user, (string) ($params['id'] ?? ''));
 }));
 
 // IT Expenditure Management

@@ -6,6 +6,7 @@ namespace Indra\Itam\Controllers;
 
 use Indra\Itam\Http\Request;
 use Indra\Itam\Http\Response;
+use Indra\Itam\Services\ExpenditureInvoiceSync;
 use Indra\Itam\Services\HandoverSlotSync;
 use Indra\Itam\Services\NotificationService;
 use Indra\Itam\Support\Auth;
@@ -611,6 +612,10 @@ final class AssetController
         }
 
         $row = $stmt->fetch();
+        if (! is_array($row)) {
+            Response::error('Could not register asset', 422);
+            return;
+        }
         if (is_array($row)) {
             $row['category'] = $category;
             // On create, holder / 1st handover person becomes originally assigned + handover slot 1
@@ -679,6 +684,8 @@ final class AssetController
                 $row['status'] = 'deployed';
             }
         }
+        $this->syncExpenditureFromAsset($category, (int) $row['id'], $user);
+
         Response::json(['data' => $row], 201);
     }
 
@@ -1071,6 +1078,8 @@ final class AssetController
             }
         }
 
+        $this->syncExpenditureFromAsset($category, $id, $user);
+
         $detailed = $this->findDetailed($category, $id);
         if (is_array($detailed)) {
             $detailed['category'] = $category;
@@ -1224,6 +1233,12 @@ final class AssetController
             }
             Response::error('Could not delete asset', 422);
             return;
+        }
+
+        try {
+            (new ExpenditureInvoiceSync($this->pdo))->preserveAfterAssetDelete($category, $id);
+        } catch (\Throwable) {
+            // Financial history is kept even if the unlink helper cannot run
         }
 
         Response::json(['ok' => true]);
@@ -2887,6 +2902,7 @@ final class AssetController
                         "UPDATE {$table} SET " . implode(', ', $sets) . ' WHERE id = :id'
                     )->execute($bind);
                     $updated++;
+                    $this->syncImportedAsset($category, $table, $tag, $user);
                 } else {
                     $fields['created_by'] = $user['id'];
                     $cols = array_keys($fields);
@@ -2900,6 +2916,7 @@ final class AssetController
                          VALUES (' . implode(', ', $placeholders) . ')'
                     )->execute($bind);
                     $created++;
+                    $this->syncImportedAsset($category, $table, $tag, $user);
                 }
             } catch (\Throwable $e) {
                 $errors[] = "{$tag}: " . $e->getMessage();
@@ -4151,5 +4168,36 @@ final class AssetController
         }
         $ts = strtotime($s);
         return $ts ? date('Y-m-d', $ts) : null;
+    }
+
+    /** @param array<string, mixed> $user */
+    private function syncExpenditureFromAsset(string $category, int $id, array $user): void
+    {
+        try {
+            $row = $this->findDetailed($category, $id) ?? $this->find($category, $id);
+            if (is_array($row)) {
+                (new ExpenditureInvoiceSync($this->pdo))->syncFromAsset($category, $row, $user);
+            }
+        } catch (\Throwable $e) {
+            error_log('Expenditure auto-record failed: ' . $e->getMessage());
+        }
+    }
+
+    /** @param array<string, mixed> $user */
+    private function syncImportedAsset(string $category, string $table, string $tag, array $user): void
+    {
+        if ($tag === '') {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("SELECT id FROM {$table} WHERE asset_tag = :t ORDER BY id DESC LIMIT 1");
+            $stmt->execute(['t' => $tag]);
+            $id = (int) ($stmt->fetchColumn() ?: 0);
+            if ($id > 0) {
+                $this->syncExpenditureFromAsset($category, $id, $user);
+            }
+        } catch (\Throwable $e) {
+            error_log('Expenditure import sync failed: ' . $e->getMessage());
+        }
     }
 }
