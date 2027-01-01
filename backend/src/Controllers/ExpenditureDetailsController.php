@@ -66,6 +66,7 @@ final class ExpenditureDetailsController
         $statusSummary = ['pending' => 0.0, 'partially_paid' => 0.0, 'paid' => 0.0, 'overdue' => 0.0];
         $list = [];
 
+        $this->ensureCompanyBuckets($byCompany);
         foreach ($all as $row) {
             $alloc = $this->allocateRow($row, $filterCompanyId);
             $summary['total_expenditure'] += $alloc['amount'];
@@ -814,12 +815,10 @@ final class ExpenditureDetailsController
     }
 
     /**
-     * @param array<string, array<string, mixed>> $byCompany
-     * @param array<string, mixed> $row
-     */
-    private function accumulateCompany(array &$byCompany, array $row, ?int $filterCompanyId): void
+    /** @param array<string, array<string, mixed>> $byCompany */
+    private function ensureCompanyBuckets(array &$byCompany): void
     {
-        $codes = ['IT' => 'ITL', 'IMS' => 'IMS', 'ISP' => 'ISP', 'FOTON' => 'Foton'];
+        $codes = ['IT' => 'ITL', 'IMS' => 'IMS', 'ISP' => 'ISP'];
         foreach ($codes as $code => $label) {
             if (! isset($byCompany[$code])) {
                 $byCompany[$code] = [
@@ -832,6 +831,11 @@ final class ExpenditureDetailsController
                 ];
             }
         }
+    }
+
+    private function accumulateCompany(array &$byCompany, array $row, ?int $filterCompanyId): void
+    {
+        $this->ensureCompanyBuckets($byCompany);
         $cidStmt = $this->pdo->prepare('SELECT id, code FROM companies WHERE code IN (\'IT\',\'IMS\',\'ISP\',\'FOTON\')');
         static $idByCode = null;
         if ($idByCode === null) {

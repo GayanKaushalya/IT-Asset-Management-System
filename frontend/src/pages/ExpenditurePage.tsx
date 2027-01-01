@@ -868,7 +868,7 @@ export default function ExpenditurePage() {
         title="IT Expenditure"
         subtitle={
           expTab === 'details'
-            ? 'Invoice register for IT purchases. Records are created automatically when an asset is saved with an invoice number.'
+            ? 'Track invoice payments for ITL, IMS, and ISP.'
             : 'Spend from all asset tabs (laptops, phones, PCs, other). Date = Acquired On; amount from Assets. Add manual expenses with company and department.'
         }
         actions={

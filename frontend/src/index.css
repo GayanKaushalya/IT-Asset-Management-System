@@ -3345,6 +3345,48 @@ html[data-theme='dark'] .tab-btn.active {
   gap: 0.4rem;
 }
 
+.expd-pay-cards {
+  margin: 0;
+}
+
+.expd-pay-card {
+  align-items: flex-start;
+}
+
+.expd-pay-card-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.expd-pay-card-body strong {
+  color: var(--heading);
+  font-size: 0.92rem;
+}
+
+.expd-pay-card-body span {
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.expd-simple-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.75rem 0.9rem;
+}
+
+.expd-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.expd-simple-bar .expd-search {
+  flex: 1 1 14rem;
+}
+
 .expd-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3398,7 +3440,7 @@ html[data-theme='dark'] .tab-btn.active {
 
 .expd-main-table td:nth-child(4) {
   white-space: normal;
-  min-width: 10rem;
+  min-width: 8rem;
 }
 
 .expd-invoice {
