@@ -17,11 +17,13 @@ import { useToast } from '../components/ui/Toast';
 import { api, downloadAuthenticated, setSession, getToken, type AuthUser } from '../services/client';
 import { getOrgMeta } from '../services/metaCache';
 import UsersPage from './UsersPage';
+import CustomReportsPanel from './CustomReportsPanel';
 
 type Section =
   | 'account'
   | 'users'
   | 'companies'
+  | 'reports'
   | 'backups'
   | 'audit';
 
@@ -29,6 +31,7 @@ const BASE_SECTIONS: { id: Section; label: string; hint: string; auditOnly?: boo
   { id: 'account', label: 'Account', hint: 'Your profile and password' },
   { id: 'users', label: 'Users', hint: 'IT staff and system access' },
   { id: 'companies', label: 'Companies', hint: 'Operating companies' },
+  { id: 'reports', label: 'Reports', hint: 'Build and download a report with the filters and columns you choose' },
   { id: 'backups', label: 'Backups', hint: 'Create and restore system data backups' },
   {
     id: 'audit',
@@ -96,6 +99,7 @@ export default function SettingsPage() {
           ]}
         />
       ) : null}
+      {section === 'reports' ? <CustomReportsPanel /> : null}
       {section === 'backups' ? <BackupsPanel /> : null}
       {section === 'audit' && isAudit(user) ? <AuditExportPanel /> : null}
     </main>

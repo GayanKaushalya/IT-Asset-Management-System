@@ -11,6 +11,7 @@ use Indra\Itam\Controllers\AuditController;
 use Indra\Itam\Controllers\AuthController;
 use Indra\Itam\Controllers\BackupController;
 use Indra\Itam\Controllers\CctvController;
+use Indra\Itam\Controllers\CustomReportController;
 use Indra\Itam\Controllers\CredentialVaultController;
 use Indra\Itam\Controllers\DashboardController;
 use Indra\Itam\Controllers\DisposeController;
@@ -79,6 +80,7 @@ $agreements = new AgreementController($pdo);
 $expenditures = new ExpenditureController($pdo);
 $expenditureDetails = new ExpenditureDetailsController($pdo);
 $reports = new ReportController($pdo);
+$customReports = new CustomReportController($pdo);
 $disposals = new DisposeController($pdo);
 $bufferStock = new BufferStockController($pdo);
 $cctv = new CctvController($pdo, $makeVault);
@@ -461,6 +463,15 @@ $router->add('GET', '/api/reports/branch-assets/items', $authed(static function 
 }));
 $router->add('GET', '/api/reports/stock', $authed(static function (Request $req, array $user) use ($reports): void {
     $reports->stock($req, $user);
+}));
+$router->add('GET', '/api/reports/custom/catalog', $authed(static function (Request $req, array $user) use ($customReports): void {
+    $customReports->catalog($req, $user);
+}));
+$router->add('GET', '/api/reports/custom/export', $authed(static function (Request $req, array $user) use ($customReports): void {
+    $customReports->export($req, $user);
+}));
+$router->add('GET', '/api/reports/custom', $authed(static function (Request $req, array $user) use ($customReports): void {
+    $customReports->preview($req, $user);
 }));
 $router->add('GET', '/api/buffer-stock', $authed(static function (Request $req, array $user) use ($bufferStock): void {
     $bufferStock->index($req, $user);

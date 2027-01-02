@@ -3584,3 +3584,94 @@ html[data-theme='dark'] .tab-btn.active {
     overflow: visible !important;
   }
 }
+
+/* ---------- Settings custom reports ---------- */
+.custom-report {
+  display: grid;
+  gap: 1rem;
+}
+
+.custom-report-card {
+  padding: 1.2rem 1.3rem;
+}
+
+.custom-report-card h3 {
+  margin: 0 0 0.35rem;
+}
+
+.custom-report-lead,
+.custom-report-hint {
+  color: var(--muted);
+  margin: 0 0 0.9rem;
+  font-size: 0.92rem;
+  max-width: 46rem;
+}
+
+.custom-report-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.custom-report-filters {
+  margin-bottom: 0.85rem;
+}
+
+.custom-report-filters label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.custom-report-columns {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 0.95rem;
+}
+
+.custom-report-columns-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.custom-report-column-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.4rem 0.8rem;
+}
+
+.custom-report-column {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.custom-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.custom-report-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.custom-report-preview-head h3 {
+  margin: 0;
+}
+
+.custom-report-preview-head span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
